@@ -7,6 +7,7 @@ Minimal local TypeScript CLI for Bitbucket pull requests using `@drizzle-team/br
 - Node.js 20+
 - npm
 - Bitbucket Cloud account with App Password permissions to create PRs
+- Linux keyring service (Secret Service/libsecret, e.g. GNOME Keyring or KWallet)
 
 ## Setup
 
@@ -14,21 +15,35 @@ Minimal local TypeScript CLI for Bitbucket pull requests using `@drizzle-team/br
 npm install
 ```
 
-## Environment
+## Authentication (recommended)
 
-Create a local env file (or export vars in shell):
+Use secure OS-native storage:
+
+```bash
+npm run dev -- auth login
+npm run dev -- auth status
+npm run dev -- auth logout
+```
+
+`auth login` prompts for username and app password, validates credentials, then stores them in your Linux keyring.
+
+## Environment fallback (optional)
+
+For transition compatibility, env variables still work:
 
 ```env
 BITBUCKET_USERNAME=your-username
 BITBUCKET_APP_PASSWORD=your-app-password
 ```
 
+If both are set, env values take precedence over stored keyring credentials.
+
 ## Usage
 
 Run with tsx in development:
 
 ```bash
-BITBUCKET_USERNAME=you BITBUCKET_APP_PASSWORD=xxxx npm run dev -- pr create --title "TECH-123: Fix invoice totals" --dest main
+npm run dev -- pr create --title "TECH-123: Fix invoice totals" --dest main
 ```
 
 Optional description:
@@ -42,6 +57,7 @@ npm run dev -- pr create --title "TECH-123: Fix invoice totals" --description "F
 `bb pr create` (example: `bb pr create --title "TECH-123: Fix invoice totals" --dest main`):
 - reads current git branch as source
 - parses `origin` remote to derive Bitbucket workspace and repo slug
+- resolves auth from env or secure keyring
 - calls Bitbucket Cloud REST API to create the PR
 - prints resulting PR URL
 
@@ -55,6 +71,6 @@ npm run build
 
 1. Checkout your feature branch.
 2. Push branch to origin.
-3. Set `BITBUCKET_USERNAME` and `BITBUCKET_APP_PASSWORD`.
+3. Run `npm run dev -- auth login` and enter credentials.
 4. Run `npm run dev -- pr create --title "Test PR" --dest main`.
 5. Confirm printed PR URL opens the created pull request.

@@ -1,6 +1,6 @@
 import { command, run, string } from '@drizzle-team/brocli';
 import { createPullRequest } from './bitbucket.js';
-import { getBitbucketCredentials } from './env.js';
+import { getAuthStatus, loginBitbucketInteractive, logoutBitbucket, resolveBitbucketCredentials } from './auth/service.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
 
 const createPrCommand = command({
@@ -15,7 +15,7 @@ const createPrCommand = command({
     const sourceBranch = getCurrentBranch();
     const origin = getOriginUrl();
     const { workspace, repoSlug } = parseBitbucketOriginUrl(origin);
-    const { username, appPassword } = getBitbucketCredentials(process.env);
+    const { username, appPassword } = await resolveBitbucketCredentials(process.env);
 
     const pr = await createPullRequest({
       workspace,
@@ -46,9 +46,57 @@ const prCommand = command({
   subcommands: [createPrCommand]
 });
 
+const authLoginCommand = command({
+  name: 'login',
+  desc: 'Log in interactively and store credentials in secure OS keyring',
+  handler: async () => {
+    const { username } = await loginBitbucketInteractive();
+    console.log(`Logged in as ${username}. Credentials stored securely.`);
+  }
+});
+
+const authStatusCommand = command({
+  name: 'status',
+  desc: 'Show current authentication status',
+  handler: async () => {
+    const status = await getAuthStatus(process.env);
+    if (!status.loggedIn) {
+      console.log('Not logged in. Run `bb auth login`.');
+      return;
+    }
+
+    if (status.source === 'env') {
+      console.log(`Logged in via environment variables as ${status.username}.`);
+      return;
+    }
+
+    console.log(`Logged in via secure keyring as ${status.username}.`);
+  }
+});
+
+const authLogoutCommand = command({
+  name: 'logout',
+  desc: 'Remove stored secure credentials',
+  handler: async () => {
+    const removed = await logoutBitbucket();
+    if (!removed) {
+      console.log('Already logged out.');
+      return;
+    }
+
+    console.log('Logged out. Stored credentials removed from secure keyring.');
+  }
+});
+
+const authCommand = command({
+  name: 'auth',
+  desc: 'Authentication commands',
+  subcommands: [authLoginCommand, authStatusCommand, authLogoutCommand]
+});
+
 export async function runCli(argv: string[]): Promise<void> {
   try {
-    await run([prCommand], {
+    await run([prCommand, authCommand], {
       name: 'bb',
       description: 'Bitbucket local CLI',
       version: '0.1.0',

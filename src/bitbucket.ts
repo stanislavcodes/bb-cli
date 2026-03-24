@@ -2,6 +2,7 @@ import type {
   BitbucketCreatePullRequestResponse,
   PullRequestCreateInput
 } from './types.js';
+import type { BitbucketCredentials } from './auth/types.js';
 
 export function buildCreatePullRequestPayload(input: PullRequestCreateInput) {
   return {
@@ -39,4 +40,23 @@ export async function createPullRequest(params: {
   }
 
   return (await res.json()) as BitbucketCreatePullRequestResponse;
+}
+
+export async function validateBitbucketCredentials(
+  credentials: BitbucketCredentials
+): Promise<void> {
+  const auth = Buffer.from(`${credentials.username}:${credentials.appPassword}`).toString('base64');
+
+  const res = await fetch('https://api.bitbucket.org/2.0/user', {
+    method: 'GET',
+    headers: {
+      Authorization: `Basic ${auth}`
+    }
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      `Authentication failed (${res.status}). Check your Bitbucket username and app password scopes.`
+    );
+  }
 }
