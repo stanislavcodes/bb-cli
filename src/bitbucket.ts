@@ -11,6 +11,17 @@ type BitbucketUserResponse = {
   account_id?: string;
 };
 
+async function probeToken(apiToken: string): Promise<boolean> {
+  const res = await fetch('https://api.bitbucket.org/2.0/repositories?pagelen=1', {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${apiToken}`
+    }
+  });
+
+  return res.ok;
+}
+
 export function buildCreatePullRequestPayload(input: PullRequestCreateInput) {
   return {
     title: input.title,
@@ -66,7 +77,18 @@ export async function getCurrentAuthenticatedUser(apiToken: string): Promise<str
 
 export async function validateBitbucketCredentials(
   credentials: BitbucketCredentials
-): Promise<{ username: string }> {
-  const username = await getCurrentAuthenticatedUser(credentials.apiToken);
-  return { username };
+): Promise<{ username?: string }> {
+  try {
+    const username = await getCurrentAuthenticatedUser(credentials.apiToken);
+    return { username };
+  } catch {
+    const isTokenUsable = await probeToken(credentials.apiToken);
+    if (isTokenUsable) {
+      return {};
+    }
+
+    throw new Error(
+      'Authentication failed (401). Your token is invalid/expired, or missing required Bitbucket scopes.'
+    );
+  }
 }

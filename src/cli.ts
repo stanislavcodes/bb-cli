@@ -55,7 +55,12 @@ const authLoginCommand = command({
   desc: 'Log in interactively and store API token in secure OS keyring',
   handler: async () => {
     const { username } = await loginBitbucketInteractive();
-    console.log(`Logged in as ${username}. API token stored securely.`);
+    if (username) {
+      console.log(`Logged in as ${username}. API token stored securely.`);
+      return;
+    }
+
+    console.log('Logged in. API token stored securely.');
   }
 });
 

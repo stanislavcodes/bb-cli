@@ -37,9 +37,9 @@ export async function resolveBitbucketCredentials(
 
 export async function loginBitbucketInteractive(deps?: {
   prompt?: () => Promise<BitbucketCredentials>;
-  validate?: (credentials: BitbucketCredentials) => Promise<{ username: string }>;
+  validate?: (credentials: BitbucketCredentials) => Promise<{ username?: string }>;
   save?: (credentials: BitbucketCredentials) => Promise<void>;
-}): Promise<{ username: string }> {
+}): Promise<{ username?: string }> {
   const prompt = deps?.prompt ?? promptBitbucketCredentials;
   const validate = deps?.validate ?? validateBitbucketCredentials;
   const save = deps?.save ?? defaultSaveStoredCredentials;
