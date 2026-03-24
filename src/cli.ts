@@ -1,6 +1,11 @@
 import { command, run, string } from '@drizzle-team/brocli';
 import { createPullRequest } from './bitbucket.js';
-import { getAuthStatus, loginBitbucketInteractive, logoutBitbucket, resolveBitbucketCredentials } from './auth/service.js';
+import {
+  getAuthStatus,
+  loginBitbucketInteractive,
+  logoutBitbucket,
+  resolveBitbucketCredentials
+} from './auth/service.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
 
 const createPrCommand = command({
@@ -15,13 +20,12 @@ const createPrCommand = command({
     const sourceBranch = getCurrentBranch();
     const origin = getOriginUrl();
     const { workspace, repoSlug } = parseBitbucketOriginUrl(origin);
-    const { username, appPassword } = await resolveBitbucketCredentials(process.env);
+    const { apiToken } = await resolveBitbucketCredentials(process.env);
 
     const pr = await createPullRequest({
       workspace,
       repoSlug,
-      username,
-      appPassword,
+      apiToken,
       input: {
         title: opts.title,
         description: opts.description,
@@ -48,10 +52,10 @@ const prCommand = command({
 
 const authLoginCommand = command({
   name: 'login',
-  desc: 'Log in interactively and store credentials in secure OS keyring',
+  desc: 'Log in interactively and store API token in secure OS keyring',
   handler: async () => {
     const { username } = await loginBitbucketInteractive();
-    console.log(`Logged in as ${username}. Credentials stored securely.`);
+    console.log(`Logged in as ${username}. API token stored securely.`);
   }
 });
 
@@ -65,12 +69,14 @@ const authStatusCommand = command({
       return;
     }
 
+    const userPart = status.username ? ` as ${status.username}` : '';
+
     if (status.source === 'env') {
-      console.log(`Logged in via environment variables as ${status.username}.`);
+      console.log(`Logged in via BITBUCKET_API_TOKEN${userPart}.`);
       return;
     }
 
-    console.log(`Logged in via secure keyring as ${status.username}.`);
+    console.log(`Logged in via secure keyring${userPart}.`);
   }
 });
 

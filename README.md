@@ -6,7 +6,7 @@ Minimal local TypeScript CLI for Bitbucket pull requests using `@drizzle-team/br
 
 - Node.js 20+
 - npm
-- Bitbucket Cloud account with App Password permissions to create PRs
+- Bitbucket Cloud account with scoped API token permissions to create PRs
 - Linux keyring service (Secret Service/libsecret, e.g. GNOME Keyring or KWallet)
 
 ## Setup
@@ -25,18 +25,19 @@ npm run dev -- auth status
 npm run dev -- auth logout
 ```
 
-`auth login` prompts for username and app password, validates credentials, then stores them in your Linux keyring.
+`auth login` prompts for your Bitbucket API token, validates it, then stores it in your Linux keyring.
 
 ## Environment fallback (optional)
 
-For transition compatibility, env variables still work:
+For transition compatibility, env token still works:
 
 ```env
-BITBUCKET_USERNAME=your-username
-BITBUCKET_APP_PASSWORD=your-app-password
+BITBUCKET_API_TOKEN=your-api-token
 ```
 
-If both are set, env values take precedence over stored keyring credentials.
+If set, `BITBUCKET_API_TOKEN` takes precedence over stored keyring credentials.
+
+> `BITBUCKET_USERNAME` + `BITBUCKET_APP_PASSWORD` are deprecated and no longer supported by this CLI.
 
 ## Usage
 
@@ -57,7 +58,7 @@ npm run dev -- pr create --title "TECH-123: Fix invoice totals" --description "F
 `bb pr create` (example: `bb pr create --title "TECH-123: Fix invoice totals" --dest main`):
 - reads current git branch as source
 - parses `origin` remote to derive Bitbucket workspace and repo slug
-- resolves auth from env or secure keyring
+- resolves auth from env token or secure keyring
 - calls Bitbucket Cloud REST API to create the PR
 - prints resulting PR URL
 
@@ -95,6 +96,6 @@ npm install -g .
 
 1. Checkout your feature branch.
 2. Push branch to origin.
-3. Run `npm run dev -- auth login` and enter credentials.
+3. Run `npm run dev -- auth login` and enter API token.
 4. Run `npm run dev -- pr create --title "Test PR" --dest main`.
 5. Confirm printed PR URL opens the created pull request.

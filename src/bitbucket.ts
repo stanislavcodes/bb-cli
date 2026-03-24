@@ -4,6 +4,13 @@ import type {
 } from './types.js';
 import type { BitbucketCredentials } from './auth/types.js';
 
+type BitbucketUserResponse = {
+  username?: string;
+  nickname?: string;
+  display_name?: string;
+  account_id?: string;
+};
+
 export function buildCreatePullRequestPayload(input: PullRequestCreateInput) {
   return {
     title: input.title,
@@ -16,19 +23,17 @@ export function buildCreatePullRequestPayload(input: PullRequestCreateInput) {
 export async function createPullRequest(params: {
   workspace: string;
   repoSlug: string;
-  username: string;
-  appPassword: string;
+  apiToken: string;
   input: PullRequestCreateInput;
 }): Promise<BitbucketCreatePullRequestResponse> {
   const payload = buildCreatePullRequestPayload(params.input);
-  const auth = Buffer.from(`${params.username}:${params.appPassword}`).toString('base64');
 
   const res = await fetch(
     `https://api.bitbucket.org/2.0/repositories/${params.workspace}/${params.repoSlug}/pullrequests`,
     {
       method: 'POST',
       headers: {
-        Authorization: `Basic ${auth}`,
+        Authorization: `Bearer ${params.apiToken}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(payload)
@@ -42,21 +47,26 @@ export async function createPullRequest(params: {
   return (await res.json()) as BitbucketCreatePullRequestResponse;
 }
 
-export async function validateBitbucketCredentials(
-  credentials: BitbucketCredentials
-): Promise<void> {
-  const auth = Buffer.from(`${credentials.username}:${credentials.appPassword}`).toString('base64');
-
+export async function getCurrentAuthenticatedUser(apiToken: string): Promise<string> {
   const res = await fetch('https://api.bitbucket.org/2.0/user', {
     method: 'GET',
     headers: {
-      Authorization: `Basic ${auth}`
+      Authorization: `Bearer ${apiToken}`
     }
   });
 
   if (!res.ok) {
-    throw new Error(
-      `Authentication failed (${res.status}). Check your Bitbucket username and app password scopes.`
-    );
+    throw new Error(`Authentication failed (${res.status}). Check your Bitbucket API token scopes.`);
   }
+
+  const user = (await res.json()) as BitbucketUserResponse;
+
+  return user.username ?? user.nickname ?? user.display_name ?? user.account_id ?? 'unknown-user';
+}
+
+export async function validateBitbucketCredentials(
+  credentials: BitbucketCredentials
+): Promise<{ username: string }> {
+  const username = await getCurrentAuthenticatedUser(credentials.apiToken);
+  return { username };
 }

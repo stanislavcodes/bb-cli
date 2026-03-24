@@ -1,29 +1,19 @@
 export function getBitbucketCredentialsFromEnv(env: NodeJS.ProcessEnv): {
-  username: string;
-  appPassword: string;
+  apiToken: string;
 } | null {
-  const username = env.BITBUCKET_USERNAME;
-  const appPassword = env.BITBUCKET_APP_PASSWORD;
+  const apiToken = env.BITBUCKET_API_TOKEN;
+  const legacyUsername = env.BITBUCKET_USERNAME;
+  const legacyAppPassword = env.BITBUCKET_APP_PASSWORD;
 
-  if (!username && !appPassword) {
+  if (!apiToken && (legacyUsername || legacyAppPassword)) {
+    throw new Error(
+      'BITBUCKET_USERNAME / BITBUCKET_APP_PASSWORD are deprecated. Use BITBUCKET_API_TOKEN instead.'
+    );
+  }
+
+  if (!apiToken) {
     return null;
   }
 
-  if (!username || !appPassword) {
-    throw new Error('Both BITBUCKET_USERNAME and BITBUCKET_APP_PASSWORD must be set together.');
-  }
-
-  return { username, appPassword };
-}
-
-export function getBitbucketCredentials(env: NodeJS.ProcessEnv): {
-  username: string;
-  appPassword: string;
-} {
-  const credentials = getBitbucketCredentialsFromEnv(env);
-  if (!credentials) {
-    throw new Error('Missing BITBUCKET_USERNAME or BITBUCKET_APP_PASSWORD');
-  }
-
-  return credentials;
+  return { apiToken };
 }

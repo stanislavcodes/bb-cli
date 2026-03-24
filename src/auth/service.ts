@@ -32,14 +32,12 @@ export async function resolveBitbucketCredentials(
     return { ...stored, source: 'keyring' };
   }
 
-  throw new Error(
-    'No credentials found. Run `bb auth login` or set BITBUCKET_USERNAME and BITBUCKET_APP_PASSWORD.'
-  );
+  throw new Error('No credentials found. Run `bb auth login` or set BITBUCKET_API_TOKEN.');
 }
 
 export async function loginBitbucketInteractive(deps?: {
   prompt?: () => Promise<BitbucketCredentials>;
-  validate?: (credentials: BitbucketCredentials) => Promise<void>;
+  validate?: (credentials: BitbucketCredentials) => Promise<{ username: string }>;
   save?: (credentials: BitbucketCredentials) => Promise<void>;
 }): Promise<{ username: string }> {
   const prompt = deps?.prompt ?? promptBitbucketCredentials;
@@ -47,10 +45,10 @@ export async function loginBitbucketInteractive(deps?: {
   const save = deps?.save ?? defaultSaveStoredCredentials;
 
   const credentials = await prompt();
-  await validate(credentials);
-  await save(credentials);
+  const { username } = await validate(credentials);
+  await save({ ...credentials, username });
 
-  return { username: credentials.username };
+  return { username };
 }
 
 export async function getAuthStatus(
@@ -59,7 +57,7 @@ export async function getAuthStatus(
 ): Promise<{ loggedIn: boolean; username?: string; source?: CredentialsSource }> {
   const envCredentials = getBitbucketCredentialsFromEnv(env);
   if (envCredentials) {
-    return { loggedIn: true, username: envCredentials.username, source: 'env' };
+    return { loggedIn: true, source: 'env' };
   }
 
   const stored = await load();

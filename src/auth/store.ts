@@ -5,8 +5,8 @@ const SERVICE = 'bb-cli.bitbucket';
 const ACCOUNT = 'default';
 
 type StoredCredentials = {
-  username: string;
-  appPassword: string;
+  apiToken: string;
+  username?: string;
 };
 
 function wrapStorageError(error: unknown): Error {
@@ -19,8 +19,8 @@ function wrapStorageError(error: unknown): Error {
 export async function saveStoredCredentials(credentials: BitbucketCredentials): Promise<void> {
   try {
     const payload: StoredCredentials = {
-      username: credentials.username,
-      appPassword: credentials.appPassword
+      apiToken: credentials.apiToken,
+      username: credentials.username
     };
 
     await keytar.setPassword(SERVICE, ACCOUNT, JSON.stringify(payload));
@@ -36,17 +36,30 @@ export async function loadStoredCredentials(): Promise<BitbucketCredentials | nu
       return null;
     }
 
-    const parsed = JSON.parse(value) as Partial<StoredCredentials>;
-    if (!parsed.username || !parsed.appPassword) {
-      throw new Error('Stored credentials are invalid. Run `bb auth logout` then `bb auth login`.');
+    const parsed = JSON.parse(value) as Partial<StoredCredentials> & {
+      appPassword?: string;
+    };
+
+    if (parsed.apiToken) {
+      return {
+        apiToken: parsed.apiToken,
+        username: parsed.username
+      };
     }
 
-    return {
-      username: parsed.username,
-      appPassword: parsed.appPassword
-    };
+    if (parsed.appPassword) {
+      throw new Error(
+        'Stored credentials use deprecated app passwords. Run `bb auth logout` and `bb auth login` with an API token.'
+      );
+    }
+
+    throw new Error('Stored credentials are invalid. Run `bb auth logout` then `bb auth login`.');
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Stored credentials are invalid')) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('Stored credentials are invalid') ||
+        error.message.includes('deprecated app passwords'))
+    ) {
       throw error;
     }
 

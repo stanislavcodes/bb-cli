@@ -1,6 +1,6 @@
 export type BitbucketCredentials = {
-  username: string;
-  appPassword: string;
+  apiToken: string;
+  username?: string;
 };
 
 export type CredentialsSource = 'env' | 'keyring';
