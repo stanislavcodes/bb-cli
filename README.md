@@ -67,6 +67,30 @@ npm run dev -- pr create --title "TECH-123: Fix invoice totals" --description "F
 npm run build
 ```
 
+## Global install on your machine
+
+From this project directory, install a global symlink:
+
+```bash
+npm run build
+npm link
+```
+
+Then run from any Bitbucket repo:
+
+```bash
+bb --help
+bb auth status
+bb pr create --title "TECH-123: Fix invoice totals" --dest main
+```
+
+Alternative (without symlink):
+
+```bash
+npm run build
+npm install -g .
+```
+
 ## Manual verification
 
 1. Checkout your feature branch.
