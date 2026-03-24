@@ -4,10 +4,11 @@
   "private": true,
   "type": "module",
   "bin": {
-    "bb": "dist/index.js"
+    "bb": "dist/src/index.js"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && chmod +x dist/src/index.js",
+    "prepare": "npm run build",
     "dev": "tsx src/index.ts",
     "test": "vitest run",
     "test:watch": "vitest"
