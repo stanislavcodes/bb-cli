@@ -1,11 +1,14 @@
 import type {
+  BitbucketCommitStatus,
   BitbucketCreatePullRequestResponse,
   BitbucketPullRequest,
+  BitbucketPullRequestActivityEntry,
   PullRequestCreateInput
 } from './types.js';
 import type { BitbucketCredentials } from './env.js';
 
 type BitbucketUserResponse = {
+  uuid?: string;
   username?: string;
   nickname?: string;
   display_name?: string;
@@ -24,8 +27,56 @@ function debugTokenUsage(context: string, email: string, apiToken: string): void
   );
 }
 
+async function bitbucketGet<T>(params: {
+  path: string;
+  email: string;
+  apiToken: string;
+}): Promise<T> {
+  debugTokenUsage(`GET ${params.path}`, params.email, params.apiToken);
+  const auth = basicAuth(params.email, params.apiToken);
+
+  const res = await fetch(`https://api.bitbucket.org/2.0${params.path}`, {
+    method: 'GET',
+    headers: {
+      Authorization: `Basic ${auth}`,
+      Accept: 'application/json'
+    }
+  });
+
+  if (!res.ok) {
+    throw new Error(`Bitbucket API error: ${res.status} ${await res.text()}`);
+  }
+
+  return (await res.json()) as T;
+}
+
+async function bitbucketPost<T>(params: {
+  path: string;
+  email: string;
+  apiToken: string;
+  body?: unknown;
+}): Promise<T> {
+  debugTokenUsage(`POST ${params.path}`, params.email, params.apiToken);
+  const auth = basicAuth(params.email, params.apiToken);
+
+  const res = await fetch(`https://api.bitbucket.org/2.0${params.path}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Basic ${auth}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/json'
+    },
+    body: params.body ? JSON.stringify(params.body) : undefined
+  });
+
+  if (!res.ok) {
+    throw new Error(`Bitbucket API error: ${res.status} ${await res.text()}`);
+  }
+
+  return (await res.json()) as T;
+}
+
 async function probeToken(email: string, apiToken: string): Promise<boolean> {
-  debugTokenUsage('probeToken', email, apiToken);
   const auth = basicAuth(email, apiToken);
   const res = await fetch('https://api.bitbucket.org/2.0/repositories?pagelen=1', {
     method: 'GET',
@@ -54,26 +105,13 @@ export async function createPullRequest(params: {
   input: PullRequestCreateInput;
 }): Promise<BitbucketCreatePullRequestResponse> {
   const payload = buildCreatePullRequestPayload(params.input);
-  debugTokenUsage('createPullRequest', params.email, params.apiToken);
-  const auth = basicAuth(params.email, params.apiToken);
 
-  const res = await fetch(
-    `https://api.bitbucket.org/2.0/repositories/${params.workspace}/${params.repoSlug}/pullrequests`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${auth}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    }
-  );
-
-  if (!res.ok) {
-    throw new Error(`Bitbucket API error: ${res.status} ${await res.text()}`);
-  }
-
-  return (await res.json()) as BitbucketCreatePullRequestResponse;
+  return bitbucketPost<BitbucketCreatePullRequestResponse>({
+    path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests`,
+    email: params.email,
+    apiToken: params.apiToken,
+    body: payload
+  });
 }
 
 export async function listOpenPullRequests(params: {
@@ -82,30 +120,84 @@ export async function listOpenPullRequests(params: {
   email: string;
   apiToken: string;
 }): Promise<BitbucketPullRequest[]> {
-  debugTokenUsage('listOpenPullRequests', params.email, params.apiToken);
-  const auth = basicAuth(params.email, params.apiToken);
-
   const query = new URLSearchParams({
     state: 'OPEN',
     pagelen: '50'
   });
 
-  const res = await fetch(
-    `https://api.bitbucket.org/2.0/repositories/${params.workspace}/${params.repoSlug}/pullrequests?${query.toString()}`,
-    {
-      method: 'GET',
-      headers: {
-        Authorization: `Basic ${auth}`,
-        Accept: 'application/json'
-      }
-    }
-  );
+  const data = await bitbucketGet<{ values?: BitbucketPullRequest[] }>({
+    path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests?${query.toString()}`,
+    email: params.email,
+    apiToken: params.apiToken
+  });
 
-  if (!res.ok) {
-    throw new Error(`Bitbucket API error: ${res.status} ${await res.text()}`);
+  return data.values ?? [];
+}
+
+export async function getPullRequest(params: {
+  workspace: string;
+  repoSlug: string;
+  pullRequestId: number;
+  email: string;
+  apiToken: string;
+}): Promise<BitbucketPullRequest> {
+  return bitbucketGet<BitbucketPullRequest>({
+    path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests/${params.pullRequestId}`,
+    email: params.email,
+    apiToken: params.apiToken
+  });
+}
+
+export async function listPullRequestApprovals(params: {
+  workspace: string;
+  repoSlug: string;
+  pullRequestId: number;
+  email: string;
+  apiToken: string;
+}): Promise<BitbucketPullRequestActivityEntry[]> {
+  const data = await bitbucketGet<{ values?: BitbucketPullRequestActivityEntry[] }>({
+    path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests/${params.pullRequestId}/activity?pagelen=100`,
+    email: params.email,
+    apiToken: params.apiToken
+  });
+
+  return data.values ?? [];
+}
+
+export async function approvePullRequest(params: {
+  workspace: string;
+  repoSlug: string;
+  pullRequestId: number;
+  email: string;
+  apiToken: string;
+}): Promise<void> {
+  await bitbucketPost<unknown>({
+    path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests/${params.pullRequestId}/approve`,
+    email: params.email,
+    apiToken: params.apiToken
+  });
+}
+
+export async function getPullRequestChecks(params: {
+  workspace: string;
+  repoSlug: string;
+  pullRequestId: number;
+  email: string;
+  apiToken: string;
+}): Promise<BitbucketCommitStatus[]> {
+  const pr = await getPullRequest(params);
+  const sourceCommitHash = (pr as { source?: { commit?: { hash?: string } } }).source?.commit?.hash;
+
+  if (!sourceCommitHash) {
+    return [];
   }
 
-  const data = (await res.json()) as { values?: BitbucketPullRequest[] };
+  const data = await bitbucketGet<{ values?: BitbucketCommitStatus[] }>({
+    path: `/repositories/${params.workspace}/${params.repoSlug}/commit/${sourceCommitHash}/statuses?pagelen=50`,
+    email: params.email,
+    apiToken: params.apiToken
+  });
+
   return data.values ?? [];
 }
 
@@ -127,6 +219,28 @@ export async function getCurrentAuthenticatedUser(email: string, apiToken: strin
   const user = (await res.json()) as BitbucketUserResponse;
 
   return user.username ?? user.nickname ?? user.display_name ?? user.account_id ?? 'unknown-user';
+}
+
+export async function getCurrentAuthenticatedUserDetails(
+  email: string,
+  apiToken: string
+): Promise<BitbucketUserResponse> {
+  debugTokenUsage('getCurrentAuthenticatedUserDetails', email, apiToken);
+  const auth = basicAuth(email, apiToken);
+
+  const res = await fetch('https://api.bitbucket.org/2.0/user', {
+    method: 'GET',
+    headers: {
+      Authorization: `Basic ${auth}`,
+      Accept: 'application/json'
+    }
+  });
+
+  if (!res.ok) {
+    throw new Error(`Authentication failed (${res.status}). Check your Bitbucket API token scopes.`);
+  }
+
+  return (await res.json()) as BitbucketUserResponse;
 }
 
 export async function validateBitbucketCredentials(

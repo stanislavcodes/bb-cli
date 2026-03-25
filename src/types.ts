@@ -28,9 +28,34 @@ export type BitbucketPullRequest = {
       name?: string;
     };
   };
+  author?: {
+    display_name?: string;
+    nickname?: string;
+    username?: string;
+  };
   links?: {
     html?: {
       href?: string;
     };
   };
+};
+
+export type BitbucketPullRequestActivityEntry = {
+  approval?: {
+    user?: {
+      uuid?: string;
+      display_name?: string;
+      nickname?: string;
+      username?: string;
+    };
+    date?: string;
+  };
+};
+
+export type BitbucketCommitStatus = {
+  key?: string;
+  state?: string;
+  name?: string;
+  description?: string;
+  url?: string;
 };

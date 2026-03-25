@@ -1,7 +1,33 @@
-import { command, run, string } from '@drizzle-team/brocli';
-import { createPullRequest, listOpenPullRequests } from './bitbucket.js';
+import { command, number, run, string } from '@drizzle-team/brocli';
+import {
+  approvePullRequest,
+  createPullRequest,
+  getCurrentAuthenticatedUserDetails,
+  getPullRequest,
+  getPullRequestChecks,
+  listOpenPullRequests,
+  listPullRequestApprovals
+} from './bitbucket.js';
 import { getAuthStatus, resolveBitbucketCredentials } from './env.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
+
+function formatPrLine(pr: {
+  id: number;
+  title: string;
+  source?: { branch?: { name?: string } };
+  destination?: { branch?: { name?: string } };
+  links?: { html?: { href?: string } };
+}): string {
+  const source = pr.source?.branch?.name ?? '?';
+  const destination = pr.destination?.branch?.name ?? '?';
+  const url = pr.links?.html?.href ?? '';
+  return `#${pr.id} ${pr.title} (${source} -> ${destination})${url ? ` ${url}` : ''}`;
+}
+
+function getRepoContext(): { workspace: string; repoSlug: string } {
+  const origin = getOriginUrl();
+  return parseBitbucketOriginUrl(origin);
+}
 
 const createPrCommand = command({
   name: 'create',
@@ -13,8 +39,7 @@ const createPrCommand = command({
   },
   handler: async (opts) => {
     const sourceBranch = getCurrentBranch();
-    const origin = getOriginUrl();
-    const { workspace, repoSlug } = parseBitbucketOriginUrl(origin);
+    const { workspace, repoSlug } = getRepoContext();
     const { email, apiToken } = resolveBitbucketCredentials(process.env);
 
     const pr = await createPullRequest({
@@ -44,8 +69,7 @@ const listPrCommand = command({
   name: 'list',
   desc: 'List open pull requests for the current repository',
   handler: async () => {
-    const origin = getOriginUrl();
-    const { workspace, repoSlug } = parseBitbucketOriginUrl(origin);
+    const { workspace, repoSlug } = getRepoContext();
     const { email, apiToken } = resolveBitbucketCredentials(process.env);
 
     const prs = await listOpenPullRequests({
@@ -61,18 +85,169 @@ const listPrCommand = command({
     }
 
     for (const pr of prs) {
-      const source = pr.source?.branch?.name ?? '?';
-      const destination = pr.destination?.branch?.name ?? '?';
-      const url = pr.links?.html?.href ?? '';
-      console.log(`#${pr.id} ${pr.title} (${source} -> ${destination})${url ? ` ${url}` : ''}`);
+      console.log(formatPrLine(pr));
     }
+  }
+});
+
+const viewPrCommand = command({
+  name: 'view',
+  desc: 'View details of a pull request',
+  options: {
+    id: number().int().required().desc('Pull request id')
+  },
+  handler: async (opts) => {
+    const { workspace, repoSlug } = getRepoContext();
+    const { email, apiToken } = resolveBitbucketCredentials(process.env);
+
+    const pr = await getPullRequest({
+      workspace,
+      repoSlug,
+      pullRequestId: opts.id,
+      email,
+      apiToken
+    });
+
+    console.log(formatPrLine(pr));
+    if (pr.state) {
+      console.log(`State: ${pr.state}`);
+    }
+    const author = pr.author?.display_name ?? pr.author?.nickname ?? pr.author?.username;
+    if (author) {
+      console.log(`Author: ${author}`);
+    }
+  }
+});
+
+const statusPrCommand = command({
+  name: 'status',
+  desc: 'Show pull request status for current repository (opened by me / awaiting my review)',
+  handler: async () => {
+    const { workspace, repoSlug } = getRepoContext();
+    const { email, apiToken } = resolveBitbucketCredentials(process.env);
+
+    const [me, openPrs] = await Promise.all([
+      getCurrentAuthenticatedUserDetails(email, apiToken),
+      listOpenPullRequests({ workspace, repoSlug, email, apiToken })
+    ]);
+
+    const myUuid = me.uuid;
+
+    const openedByMe = openPrs.filter((pr) => pr.author?.username === me.username || pr.author?.nickname === me.nickname || pr.author?.display_name === me.display_name);
+
+    const awaitingMyReview: typeof openPrs = [];
+
+    if (myUuid) {
+      for (const pr of openPrs) {
+        if (openedByMe.some((mine) => mine.id === pr.id)) {
+          continue;
+        }
+
+        const activities = await listPullRequestApprovals({
+          workspace,
+          repoSlug,
+          pullRequestId: pr.id,
+          email,
+          apiToken
+        });
+
+        const approvedByMe = activities.some((entry) => entry.approval?.user?.uuid === myUuid);
+        if (!approvedByMe) {
+          awaitingMyReview.push(pr);
+        }
+      }
+    }
+
+    console.log('Opened by me:');
+    if (openedByMe.length === 0) {
+      console.log('  (none)');
+    } else {
+      for (const pr of openedByMe) {
+        console.log(`  ${formatPrLine(pr)}`);
+      }
+    }
+
+    console.log('Awaiting my review:');
+    if (!myUuid) {
+      console.log('  (cannot determine reviewer identity from API user payload)');
+    } else if (awaitingMyReview.length === 0) {
+      console.log('  (none)');
+    } else {
+      for (const pr of awaitingMyReview) {
+        console.log(`  ${formatPrLine(pr)}`);
+      }
+    }
+  }
+});
+
+const checksPrCommand = command({
+  name: 'checks',
+  desc: 'Show CI/build checks for a pull request',
+  options: {
+    id: number().int().required().desc('Pull request id')
+  },
+  handler: async (opts) => {
+    const { workspace, repoSlug } = getRepoContext();
+    const { email, apiToken } = resolveBitbucketCredentials(process.env);
+
+    const statuses = await getPullRequestChecks({
+      workspace,
+      repoSlug,
+      pullRequestId: opts.id,
+      email,
+      apiToken
+    });
+
+    if (statuses.length === 0) {
+      console.log('No checks found for this pull request.');
+      return;
+    }
+
+    for (const status of statuses) {
+      const state = status.state ?? 'UNKNOWN';
+      const name = status.name ?? status.key ?? 'unnamed-check';
+      const description = status.description ? ` - ${status.description}` : '';
+      console.log(`[${state}] ${name}${description}`);
+      if (status.url) {
+        console.log(`  ${status.url}`);
+      }
+    }
+  }
+});
+
+const approvePrCommand = command({
+  name: 'approve',
+  desc: 'Approve a pull request',
+  options: {
+    id: number().int().required().desc('Pull request id')
+  },
+  handler: async (opts) => {
+    const { workspace, repoSlug } = getRepoContext();
+    const { email, apiToken } = resolveBitbucketCredentials(process.env);
+
+    await approvePullRequest({
+      workspace,
+      repoSlug,
+      pullRequestId: opts.id,
+      email,
+      apiToken
+    });
+
+    console.log(`Approved PR #${opts.id}.`);
   }
 });
 
 const prCommand = command({
   name: 'pr',
   desc: 'Pull request commands',
-  subcommands: [createPrCommand, listPrCommand]
+  subcommands: [
+    createPrCommand,
+    listPrCommand,
+    viewPrCommand,
+    statusPrCommand,
+    checksPrCommand,
+    approvePrCommand
+  ]
 });
 
 const authStatusCommand = command({
@@ -81,7 +256,9 @@ const authStatusCommand = command({
   handler: () => {
     const status = getAuthStatus(process.env);
     if (!status.loggedIn) {
-      console.log('Not authenticated. Configure /etc/bb-cli/credentials.env or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.');
+      console.log(
+        'Not authenticated. Configure /etc/bb-cli/credentials.env or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.'
+      );
       return;
     }
 
