@@ -1,4 +1,4 @@
-import { command, number, run, string } from '@drizzle-team/brocli';
+import { command, positional, run, string } from '@drizzle-team/brocli';
 import {
   approvePullRequest,
   createPullRequest,
@@ -27,6 +27,15 @@ function formatPrLine(pr: {
 function getRepoContext(): { workspace: string; repoSlug: string } {
   const origin = getOriginUrl();
   return parseBitbucketOriginUrl(origin);
+}
+
+function parsePullRequestId(rawId: string): number {
+  const id = Number(rawId);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new Error(`Invalid pull request id: ${rawId}. Use a positive integer.`);
+  }
+
+  return id;
 }
 
 const createPrCommand = command({
@@ -94,16 +103,17 @@ const viewPrCommand = command({
   name: 'view',
   desc: 'View details of a pull request',
   options: {
-    id: number().int().required().desc('Pull request id')
+    id: positional('id').required().desc('Pull request id')
   },
   handler: async (opts) => {
     const { workspace, repoSlug } = getRepoContext();
     const { email, apiToken } = resolveBitbucketCredentials(process.env);
+    const pullRequestId = parsePullRequestId(opts.id);
 
     const pr = await getPullRequest({
       workspace,
       repoSlug,
-      pullRequestId: opts.id,
+      pullRequestId,
       email,
       apiToken
     });
@@ -184,16 +194,17 @@ const checksPrCommand = command({
   name: 'checks',
   desc: 'Show CI/build checks for a pull request',
   options: {
-    id: number().int().required().desc('Pull request id')
+    id: positional('id').required().desc('Pull request id')
   },
   handler: async (opts) => {
     const { workspace, repoSlug } = getRepoContext();
     const { email, apiToken } = resolveBitbucketCredentials(process.env);
+    const pullRequestId = parsePullRequestId(opts.id);
 
     const statuses = await getPullRequestChecks({
       workspace,
       repoSlug,
-      pullRequestId: opts.id,
+      pullRequestId,
       email,
       apiToken
     });
@@ -219,21 +230,22 @@ const approvePrCommand = command({
   name: 'approve',
   desc: 'Approve a pull request',
   options: {
-    id: number().int().required().desc('Pull request id')
+    id: positional('id').required().desc('Pull request id')
   },
   handler: async (opts) => {
     const { workspace, repoSlug } = getRepoContext();
     const { email, apiToken } = resolveBitbucketCredentials(process.env);
+    const pullRequestId = parsePullRequestId(opts.id);
 
     await approvePullRequest({
       workspace,
       repoSlug,
-      pullRequestId: opts.id,
+      pullRequestId,
       email,
       apiToken
     });
 
-    console.log(`Approved PR #${opts.id}.`);
+    console.log(`Approved PR #${pullRequestId}.`);
   }
 });
 

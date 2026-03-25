@@ -91,7 +91,7 @@ npm run dev -- pr list
 View pull request details:
 
 ```bash
-npm run dev -- pr view --id 123
+npm run dev -- pr view 123
 ```
 
 Show repository pull request status (opened by me / awaiting my review):
@@ -103,13 +103,13 @@ npm run dev -- pr status
 Show pull request checks:
 
 ```bash
-npm run dev -- pr checks --id 123
+npm run dev -- pr checks 123
 ```
 
 Approve a pull request:
 
 ```bash
-npm run dev -- pr approve --id 123
+npm run dev -- pr approve 123
 ```
 
 ### What the commands do
@@ -126,7 +126,7 @@ npm run dev -- pr approve --id 123
 - resolves auth from credentials file or env
 - lists open PRs as readable lines: `#id title (source -> destination) <url>`
 
-`bb pr view --id <id>`:
+`bb pr view <id>`:
 - fetches detailed PR info for a single PR id
 - prints title, state, author, branches and URL
 
@@ -135,11 +135,11 @@ npm run dev -- pr approve --id 123
 - lists open PRs opened by you
 - lists open PRs not yet approved by you
 
-`bb pr checks --id <id>`:
+`bb pr checks <id>`:
 - resolves source commit for the PR
 - prints commit build/check statuses for that commit
 
-`bb pr approve --id <id>`:
+`bb pr approve <id>`:
 - sends PR approval for the given id
 
 ## Build
