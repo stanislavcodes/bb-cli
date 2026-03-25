@@ -156,7 +156,7 @@ export async function listPullRequestApprovals(params: {
   apiToken: string;
 }): Promise<BitbucketPullRequestActivityEntry[]> {
   const data = await bitbucketGet<{ values?: BitbucketPullRequestActivityEntry[] }>({
-    path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests/${params.pullRequestId}/activity?pagelen=100`,
+    path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests/${params.pullRequestId}/activity?pagelen=50`,
     email: params.email,
     apiToken: params.apiToken
   });
