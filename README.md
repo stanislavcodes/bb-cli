@@ -92,13 +92,13 @@ npm run dev -- pr list
 
 `bb pr create` (example: `bb pr create --title "TECH-123: Fix invoice totals" --dest main`):
 - reads current git branch as source
-- parses `origin` remote to derive Bitbucket workspace and repo slug
+- parses `origin` remote to derive Bitbucket workspace and repo slug (supports SSH aliases from `~/.ssh/config`)
 - resolves auth from credentials file or env
 - calls Bitbucket Cloud REST API to create the PR
 - prints resulting PR URL
 
 `bb pr list`:
-- parses `origin` remote to derive Bitbucket workspace and repo slug
+- parses `origin` remote to derive Bitbucket workspace and repo slug (supports SSH aliases from `~/.ssh/config`)
 - resolves auth from credentials file or env
 - lists open PRs as readable lines: `#id title (source -> destination) <url>`
 
