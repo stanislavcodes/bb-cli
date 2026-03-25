@@ -1,5 +1,5 @@
 import { command, run, string } from '@drizzle-team/brocli';
-import { createPullRequest } from './bitbucket.js';
+import { createPullRequest, listOpenPullRequests } from './bitbucket.js';
 import { getAuthStatus, resolveBitbucketCredentials } from './env.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
 
@@ -40,10 +40,39 @@ const createPrCommand = command({
   }
 });
 
+const listPrCommand = command({
+  name: 'list',
+  desc: 'List open pull requests for the current repository',
+  handler: async () => {
+    const origin = getOriginUrl();
+    const { workspace, repoSlug } = parseBitbucketOriginUrl(origin);
+    const { email, apiToken } = resolveBitbucketCredentials(process.env);
+
+    const prs = await listOpenPullRequests({
+      workspace,
+      repoSlug,
+      email,
+      apiToken
+    });
+
+    if (prs.length === 0) {
+      console.log('No open pull requests.');
+      return;
+    }
+
+    for (const pr of prs) {
+      const source = pr.source?.branch?.name ?? '?';
+      const destination = pr.destination?.branch?.name ?? '?';
+      const url = pr.links?.html?.href ?? '';
+      console.log(`#${pr.id} ${pr.title} (${source} -> ${destination})${url ? ` ${url}` : ''}`);
+    }
+  }
+});
+
 const prCommand = command({
   name: 'pr',
   desc: 'Pull request commands',
-  subcommands: [createPrCommand]
+  subcommands: [createPrCommand, listPrCommand]
 });
 
 const authStatusCommand = command({

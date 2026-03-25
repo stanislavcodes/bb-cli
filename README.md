@@ -82,6 +82,12 @@ Optional description:
 npm run dev -- pr create --title "TECH-123: Fix invoice totals" --description "Fix edge-case rounding" --dest main
 ```
 
+List open pull requests:
+
+```bash
+npm run dev -- pr list
+```
+
 ### What the command does
 
 `bb pr create` (example: `bb pr create --title "TECH-123: Fix invoice totals" --dest main`):
@@ -90,6 +96,11 @@ npm run dev -- pr create --title "TECH-123: Fix invoice totals" --description "F
 - resolves auth from credentials file or env
 - calls Bitbucket Cloud REST API to create the PR
 - prints resulting PR URL
+
+`bb pr list`:
+- parses `origin` remote to derive Bitbucket workspace and repo slug
+- resolves auth from credentials file or env
+- lists open PRs as readable lines: `#id title (source -> destination) <url>`
 
 ## Build
 

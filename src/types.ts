@@ -13,3 +13,24 @@ export type BitbucketCreatePullRequestResponse = {
     };
   };
 };
+
+export type BitbucketPullRequest = {
+  id: number;
+  title: string;
+  state?: string;
+  source?: {
+    branch?: {
+      name?: string;
+    };
+  };
+  destination?: {
+    branch?: {
+      name?: string;
+    };
+  };
+  links?: {
+    html?: {
+      href?: string;
+    };
+  };
+};

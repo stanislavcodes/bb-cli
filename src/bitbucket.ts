@@ -1,5 +1,6 @@
 import type {
   BitbucketCreatePullRequestResponse,
+  BitbucketPullRequest,
   PullRequestCreateInput
 } from './types.js';
 import type { BitbucketCredentials } from './env.js';
@@ -73,6 +74,39 @@ export async function createPullRequest(params: {
   }
 
   return (await res.json()) as BitbucketCreatePullRequestResponse;
+}
+
+export async function listOpenPullRequests(params: {
+  workspace: string;
+  repoSlug: string;
+  email: string;
+  apiToken: string;
+}): Promise<BitbucketPullRequest[]> {
+  debugTokenUsage('listOpenPullRequests', params.email, params.apiToken);
+  const auth = basicAuth(params.email, params.apiToken);
+
+  const query = new URLSearchParams({
+    state: 'OPEN',
+    pagelen: '50'
+  });
+
+  const res = await fetch(
+    `https://api.bitbucket.org/2.0/repositories/${params.workspace}/${params.repoSlug}/pullrequests?${query.toString()}`,
+    {
+      method: 'GET',
+      headers: {
+        Authorization: `Basic ${auth}`,
+        Accept: 'application/json'
+      }
+    }
+  );
+
+  if (!res.ok) {
+    throw new Error(`Bitbucket API error: ${res.status} ${await res.text()}`);
+  }
+
+  const data = (await res.json()) as { values?: BitbucketPullRequest[] };
+  return data.values ?? [];
 }
 
 export async function getCurrentAuthenticatedUser(email: string, apiToken: string): Promise<string> {
