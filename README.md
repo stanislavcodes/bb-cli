@@ -7,7 +7,6 @@ Minimal local TypeScript CLI for Bitbucket pull requests using `@drizzle-team/br
 - Node.js 20+
 - npm
 - Bitbucket Cloud account with scoped API token permissions to create PRs
-- Linux keyring service (Secret Service/libsecret, e.g. GNOME Keyring or KWallet)
 
 ## Setup
 
@@ -15,29 +14,59 @@ Minimal local TypeScript CLI for Bitbucket pull requests using `@drizzle-team/br
 npm install
 ```
 
-## Authentication (recommended)
+## Authentication model (env-file only)
 
-Use secure OS-native storage:
+This CLI reads credentials from an env-style file (default path):
 
-```bash
-npm run dev -- auth login
-npm run dev -- auth status
-npm run dev -- auth logout
-```
+- `/etc/bb-cli/credentials.env`
 
-`auth login` prompts for your Bitbucket API token, validates it, then stores it in your Linux keyring.
+Override path (optional):
 
-## Environment fallback (optional)
+- `BB_CREDENTIALS_FILE=/custom/path/credentials.env`
 
-For transition compatibility, env token still works:
+Credentials file format:
 
 ```env
+BITBUCKET_EMAIL=you@example.com
 BITBUCKET_API_TOKEN=your-api-token
 ```
 
-If set, `BITBUCKET_API_TOKEN` takes precedence over stored keyring credentials.
+Required token scopes:
+- `read:user:bitbucket`
+- `read:repository:bitbucket`
+- `read:pullrequest:bitbucket`
+- `write:pullrequest:bitbucket`
 
-> `BITBUCKET_USERNAME` + `BITBUCKET_APP_PASSWORD` are deprecated and no longer supported by this CLI.
+When creating the token in Atlassian, make sure the application is **Bitbucket**.
+
+## Recommended VPS credential setup
+
+```bash
+sudo mkdir -p /etc/bb-cli
+sudo tee /etc/bb-cli/credentials.env >/dev/null <<'EOF'
+BITBUCKET_EMAIL=you@example.com
+BITBUCKET_API_TOKEN=your-api-token
+EOF
+sudo chown root:root /etc/bb-cli/credentials.env
+sudo chmod 600 /etc/bb-cli/credentials.env
+```
+
+## Optional process env fallback
+
+If credentials file is missing, `bb` falls back to shell env vars:
+
+```bash
+export BITBUCKET_EMAIL=you@example.com
+export BITBUCKET_API_TOKEN=your-api-token
+```
+
+## Auth command
+
+```bash
+bb auth status
+```
+
+Shows whether credentials were loaded from file or process env.
 
 ## Usage
 
@@ -58,7 +87,7 @@ npm run dev -- pr create --title "TECH-123: Fix invoice totals" --description "F
 `bb pr create` (example: `bb pr create --title "TECH-123: Fix invoice totals" --dest main`):
 - reads current git branch as source
 - parses `origin` remote to derive Bitbucket workspace and repo slug
-- resolves auth from env token or secure keyring
+- resolves auth from credentials file or env
 - calls Bitbucket Cloud REST API to create the PR
 - prints resulting PR URL
 
@@ -91,11 +120,3 @@ Alternative (without symlink):
 npm run build
 npm install -g .
 ```
-
-## Manual verification
-
-1. Checkout your feature branch.
-2. Push branch to origin.
-3. Run `npm run dev -- auth login` and enter API token.
-4. Run `npm run dev -- pr create --title "Test PR" --dest main`.
-5. Confirm printed PR URL opens the created pull request.

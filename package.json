@@ -14,9 +14,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@drizzle-team/brocli": "latest",
-    "@inquirer/prompts": "^8.3.2",
-    "keytar": "^7.9.0"
+    "@drizzle-team/brocli": "latest"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

@@ -1,11 +1,6 @@
 import { command, run, string } from '@drizzle-team/brocli';
 import { createPullRequest } from './bitbucket.js';
-import {
-  getAuthStatus,
-  loginBitbucketInteractive,
-  logoutBitbucket,
-  resolveBitbucketCredentials
-} from './auth/service.js';
+import { getAuthStatus, resolveBitbucketCredentials } from './env.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
 
 const createPrCommand = command({
@@ -20,11 +15,12 @@ const createPrCommand = command({
     const sourceBranch = getCurrentBranch();
     const origin = getOriginUrl();
     const { workspace, repoSlug } = parseBitbucketOriginUrl(origin);
-    const { apiToken } = await resolveBitbucketCredentials(process.env);
+    const { email, apiToken } = resolveBitbucketCredentials(process.env);
 
     const pr = await createPullRequest({
       workspace,
       repoSlug,
+      email,
       apiToken,
       input: {
         title: opts.title,
@@ -50,59 +46,29 @@ const prCommand = command({
   subcommands: [createPrCommand]
 });
 
-const authLoginCommand = command({
-  name: 'login',
-  desc: 'Log in interactively and store API token in secure OS keyring',
-  handler: async () => {
-    const { username } = await loginBitbucketInteractive();
-    if (username) {
-      console.log(`Logged in as ${username}. API token stored securely.`);
-      return;
-    }
-
-    console.log('Logged in. API token stored securely.');
-  }
-});
-
 const authStatusCommand = command({
   name: 'status',
   desc: 'Show current authentication status',
-  handler: async () => {
-    const status = await getAuthStatus(process.env);
+  handler: () => {
+    const status = getAuthStatus(process.env);
     if (!status.loggedIn) {
-      console.log('Not logged in. Run `bb auth login`.');
+      console.log('Not authenticated. Configure /etc/bb-cli/credentials.env or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.');
       return;
     }
 
-    const userPart = status.username ? ` as ${status.username}` : '';
-
-    if (status.source === 'env') {
-      console.log(`Logged in via BITBUCKET_API_TOKEN${userPart}.`);
+    if (status.source === 'file') {
+      console.log(`Authenticated via credentials file (${status.filePath}) as ${status.email}.`);
       return;
     }
 
-    console.log(`Logged in via secure keyring${userPart}.`);
-  }
-});
-
-const authLogoutCommand = command({
-  name: 'logout',
-  desc: 'Remove stored secure credentials',
-  handler: async () => {
-    const removed = await logoutBitbucket();
-    if (!removed) {
-      console.log('Already logged out.');
-      return;
-    }
-
-    console.log('Logged out. Stored credentials removed from secure keyring.');
+    console.log(`Authenticated via environment variables as ${status.email}.`);
   }
 });
 
 const authCommand = command({
   name: 'auth',
   desc: 'Authentication commands',
-  subcommands: [authLoginCommand, authStatusCommand, authLogoutCommand]
+  subcommands: [authStatusCommand]
 });
 
 export async function runCli(argv: string[]): Promise<void> {

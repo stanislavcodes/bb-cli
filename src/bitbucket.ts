@@ -2,7 +2,7 @@ import type {
   BitbucketCreatePullRequestResponse,
   PullRequestCreateInput
 } from './types.js';
-import type { BitbucketCredentials } from './auth/types.js';
+import type { BitbucketCredentials } from './env.js';
 
 type BitbucketUserResponse = {
   username?: string;
@@ -11,11 +11,25 @@ type BitbucketUserResponse = {
   account_id?: string;
 };
 
-async function probeToken(apiToken: string): Promise<boolean> {
+function basicAuth(email: string, apiToken: string): string {
+  return Buffer.from(`${email}:${apiToken}`).toString('base64');
+}
+
+function debugTokenUsage(context: string, email: string, apiToken: string): void {
+  if (process.env.BB_DEBUG_AUTH !== '1') return;
+  const tokenPrefix = apiToken.slice(0, 5);
+  console.error(
+    `[bb:auth-debug] ${context} email=${email} tokenPrefix=${tokenPrefix} tokenLength=${apiToken.length}`
+  );
+}
+
+async function probeToken(email: string, apiToken: string): Promise<boolean> {
+  debugTokenUsage('probeToken', email, apiToken);
+  const auth = basicAuth(email, apiToken);
   const res = await fetch('https://api.bitbucket.org/2.0/repositories?pagelen=1', {
     method: 'GET',
     headers: {
-      Authorization: `Bearer ${apiToken}`
+      Authorization: `Basic ${auth}`
     }
   });
 
@@ -34,17 +48,20 @@ export function buildCreatePullRequestPayload(input: PullRequestCreateInput) {
 export async function createPullRequest(params: {
   workspace: string;
   repoSlug: string;
+  email: string;
   apiToken: string;
   input: PullRequestCreateInput;
 }): Promise<BitbucketCreatePullRequestResponse> {
   const payload = buildCreatePullRequestPayload(params.input);
+  debugTokenUsage('createPullRequest', params.email, params.apiToken);
+  const auth = basicAuth(params.email, params.apiToken);
 
   const res = await fetch(
     `https://api.bitbucket.org/2.0/repositories/${params.workspace}/${params.repoSlug}/pullrequests`,
     {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${params.apiToken}`,
+        Authorization: `Basic ${auth}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify(payload)
@@ -58,11 +75,14 @@ export async function createPullRequest(params: {
   return (await res.json()) as BitbucketCreatePullRequestResponse;
 }
 
-export async function getCurrentAuthenticatedUser(apiToken: string): Promise<string> {
+export async function getCurrentAuthenticatedUser(email: string, apiToken: string): Promise<string> {
+  debugTokenUsage('getCurrentAuthenticatedUser', email, apiToken);
+  const auth = basicAuth(email, apiToken);
+
   const res = await fetch('https://api.bitbucket.org/2.0/user', {
     method: 'GET',
     headers: {
-      Authorization: `Bearer ${apiToken}`
+      Authorization: `Basic ${auth}`
     }
   });
 
@@ -79,16 +99,16 @@ export async function validateBitbucketCredentials(
   credentials: BitbucketCredentials
 ): Promise<{ username?: string }> {
   try {
-    const username = await getCurrentAuthenticatedUser(credentials.apiToken);
+    const username = await getCurrentAuthenticatedUser(credentials.email, credentials.apiToken);
     return { username };
   } catch {
-    const isTokenUsable = await probeToken(credentials.apiToken);
+    const isTokenUsable = await probeToken(credentials.email, credentials.apiToken);
     if (isTokenUsable) {
       return {};
     }
 
     throw new Error(
-      'Authentication failed (401). Your token is invalid/expired, or missing required Bitbucket scopes.'
+      'Authentication failed (401). Ensure you use Atlassian email + Bitbucket API token (Basic auth), token was created for Bitbucket application, and required scopes include read:user:bitbucket plus repository/PR scopes.'
     );
   }
 }
