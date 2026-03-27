@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildCreatePullRequestPayload } from '../../src/bitbucket.js';
+import {
+  buildCreatePullRequestPayload,
+  buildUpdatePullRequestPayload
+} from '../../src/bitbucket.js';
 
 describe('buildCreatePullRequestPayload', () => {
   it('builds expected payload', () => {
@@ -16,5 +19,25 @@ describe('buildCreatePullRequestPayload', () => {
       source: { branch: { name: 'feature/tech-123' } },
       destination: { branch: { name: 'main' } }
     });
+  });
+});
+
+describe('buildUpdatePullRequestPayload', () => {
+  it('omits undefined fields but keeps empty strings and draft booleans', () => {
+    expect(
+      buildUpdatePullRequestPayload({
+        title: 'Retitle PR',
+        description: '',
+        draft: false
+      })
+    ).toEqual({
+      title: 'Retitle PR',
+      description: '',
+      draft: false
+    });
+  });
+
+  it('supports draft-only updates', () => {
+    expect(buildUpdatePullRequestPayload({ draft: true })).toEqual({ draft: true });
   });
 });

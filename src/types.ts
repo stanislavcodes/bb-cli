@@ -5,6 +5,12 @@ export type PullRequestCreateInput = {
   destinationBranch: string;
 };
 
+export type PullRequestUpdateInput = {
+  title?: string;
+  description?: string;
+  draft?: boolean;
+};
+
 export type BitbucketCreatePullRequestResponse = {
   id: number;
   links?: {
@@ -17,6 +23,8 @@ export type BitbucketCreatePullRequestResponse = {
 export type BitbucketPullRequest = {
   id: number;
   title: string;
+  description?: string;
+  draft?: boolean;
   state?: string;
   source?: {
     branch?: {
