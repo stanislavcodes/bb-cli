@@ -3,7 +3,8 @@ import type {
   BitbucketCreatePullRequestResponse,
   BitbucketPullRequest,
   BitbucketPullRequestActivityEntry,
-  PullRequestCreateInput
+  PullRequestCreateInput,
+  PullRequestUpdateInput
 } from './types.js';
 import type { BitbucketCredentials } from './env.js';
 
@@ -76,6 +77,32 @@ async function bitbucketPost<T>(params: {
   return (await res.json()) as T;
 }
 
+async function bitbucketPut<T>(params: {
+  path: string;
+  email: string;
+  apiToken: string;
+  body?: unknown;
+}): Promise<T> {
+  debugTokenUsage(`PUT ${params.path}`, params.email, params.apiToken);
+  const auth = basicAuth(params.email, params.apiToken);
+
+  const res = await fetch(`https://api.bitbucket.org/2.0${params.path}`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Basic ${auth}`,
+      Accept: 'application/json',
+      'Content-Type': 'application/json'
+    },
+    body: params.body ? JSON.stringify(params.body) : undefined
+  });
+
+  if (!res.ok) {
+    throw new Error(`Bitbucket API error: ${res.status} ${await res.text()}`);
+  }
+
+  return (await res.json()) as T;
+}
+
 async function probeToken(email: string, apiToken: string): Promise<boolean> {
   const auth = basicAuth(email, apiToken);
   const res = await fetch('https://api.bitbucket.org/2.0/repositories?pagelen=1', {
@@ -97,6 +124,16 @@ export function buildCreatePullRequestPayload(input: PullRequestCreateInput) {
   };
 }
 
+export function buildUpdatePullRequestPayload(input: PullRequestUpdateInput) {
+  return Object.fromEntries(
+    Object.entries({
+      title: input.title,
+      description: input.description,
+      draft: input.draft
+    }).filter(([, value]) => value !== undefined)
+  );
+}
+
 export async function createPullRequest(params: {
   workspace: string;
   repoSlug: string;
@@ -111,6 +148,22 @@ export async function createPullRequest(params: {
     email: params.email,
     apiToken: params.apiToken,
     body: payload
+  });
+}
+
+export async function updatePullRequest(params: {
+  workspace: string;
+  repoSlug: string;
+  pullRequestId: number;
+  email: string;
+  apiToken: string;
+  input: PullRequestUpdateInput;
+}): Promise<BitbucketPullRequest> {
+  return bitbucketPut<BitbucketPullRequest>({
+    path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests/${params.pullRequestId}`,
+    email: params.email,
+    apiToken: params.apiToken,
+    body: buildUpdatePullRequestPayload(params.input)
   });
 }
 

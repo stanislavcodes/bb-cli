@@ -1,4 +1,4 @@
-import { command, positional, run, string } from '@drizzle-team/brocli';
+import { boolean, command, positional, run, string } from '@drizzle-team/brocli';
 import {
   approvePullRequest,
   createPullRequest,
@@ -7,10 +7,18 @@ import {
   getPullRequestChecks,
   listOpenPullRequests,
   listPullRequestApprovals,
-  mergePullRequest
+  mergePullRequest,
+  updatePullRequest
 } from './bitbucket.js';
 import { getAuthStatus, resolveBitbucketCredentials } from './env.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
+import type { BitbucketPullRequest } from './types.js';
+
+export type PrEditSelector =
+  | { kind: 'current-branch' }
+  | { kind: 'id'; pullRequestId: number }
+  | { kind: 'url'; workspace: string; repoSlug: string; pullRequestId: number }
+  | { kind: 'branch'; branch: string };
 
 function formatPrLine(pr: {
   id: number;
@@ -37,6 +45,180 @@ function parsePullRequestId(rawId: string): number {
   }
 
   return id;
+}
+
+export function parseBitbucketPullRequestUrl(raw: string): {
+  workspace: string;
+  repoSlug: string;
+  pullRequestId: number;
+} | null {
+  let url: URL;
+
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+
+  if (url.hostname.toLowerCase() !== 'bitbucket.org') {
+    return null;
+  }
+
+  const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/pull-requests\/(\d+)(?:\/.*)?$/);
+  if (!match) {
+    return null;
+  }
+
+  return {
+    workspace: match[1],
+    repoSlug: match[2],
+    pullRequestId: parsePullRequestId(match[3])
+  };
+}
+
+export function parsePrEditSelector(raw?: string): PrEditSelector {
+  if (!raw) {
+    return { kind: 'current-branch' };
+  }
+
+  const parsedUrl = parseBitbucketPullRequestUrl(raw);
+  if (parsedUrl) {
+    return { kind: 'url', ...parsedUrl };
+  }
+
+  if (/^\d+$/.test(raw)) {
+    return { kind: 'id', pullRequestId: parsePullRequestId(raw) };
+  }
+
+  return { kind: 'branch', branch: raw };
+}
+
+export function assertValidPrEditFlags(opts: {
+  title?: string;
+  body?: string;
+  draft?: boolean;
+  ready?: boolean;
+}): void {
+  if (
+    opts.title === undefined &&
+    opts.body === undefined &&
+    opts.draft !== true &&
+    opts.ready !== true
+  ) {
+    throw new Error(
+      'Nothing to edit. Provide at least one of --title, --body, --draft, or --ready.'
+    );
+  }
+
+  if (opts.draft && opts.ready) {
+    throw new Error('--draft and --ready cannot be used together.');
+  }
+}
+
+export function resolveSingleOpenPullRequestForBranch(
+  prs: BitbucketPullRequest[],
+  branch: string
+): BitbucketPullRequest {
+  const matches = prs.filter((pr) => pr.source?.branch?.name === branch);
+
+  if (matches.length === 0) {
+    throw new Error(`No open pull request found for branch ${branch}.`);
+  }
+
+  if (matches.length > 1) {
+    throw new Error(
+      `Multiple open pull requests found for branch ${branch}. Pass a pull request id instead.`
+    );
+  }
+
+  return matches[0];
+}
+
+export async function editPullRequest(
+  opts: {
+    selector?: string;
+    title?: string;
+    body?: string;
+    draft?: boolean;
+    ready?: boolean;
+    workspace: string;
+    repoSlug: string;
+    email: string;
+    apiToken: string;
+  },
+  deps: {
+    getCurrentBranch: () => string;
+    listOpenPullRequests: typeof listOpenPullRequests;
+    getPullRequest: typeof getPullRequest;
+    updatePullRequest: typeof updatePullRequest;
+  } = {
+    getCurrentBranch,
+    listOpenPullRequests,
+    getPullRequest,
+    updatePullRequest
+  }
+): Promise<BitbucketPullRequest> {
+  assertValidPrEditFlags(opts);
+
+  const selector = parsePrEditSelector(opts.selector);
+
+  let pr: BitbucketPullRequest;
+
+  if (selector.kind === 'current-branch') {
+    const branch = deps.getCurrentBranch();
+    const prs = await deps.listOpenPullRequests({
+      workspace: opts.workspace,
+      repoSlug: opts.repoSlug,
+      email: opts.email,
+      apiToken: opts.apiToken
+    });
+    pr = resolveSingleOpenPullRequestForBranch(prs, branch);
+  } else if (selector.kind === 'branch') {
+    const prs = await deps.listOpenPullRequests({
+      workspace: opts.workspace,
+      repoSlug: opts.repoSlug,
+      email: opts.email,
+      apiToken: opts.apiToken
+    });
+    pr = resolveSingleOpenPullRequestForBranch(prs, selector.branch);
+  } else if (selector.kind === 'url') {
+    if (selector.workspace !== opts.workspace || selector.repoSlug !== opts.repoSlug) {
+      throw new Error('Pull request URL must belong to the current repository.');
+    }
+
+    pr = await deps.getPullRequest({
+      workspace: opts.workspace,
+      repoSlug: opts.repoSlug,
+      pullRequestId: selector.pullRequestId,
+      email: opts.email,
+      apiToken: opts.apiToken
+    });
+  } else {
+    pr = await deps.getPullRequest({
+      workspace: opts.workspace,
+      repoSlug: opts.repoSlug,
+      pullRequestId: selector.pullRequestId,
+      email: opts.email,
+      apiToken: opts.apiToken
+    });
+  }
+
+  if (pr.state && pr.state !== 'OPEN') {
+    throw new Error('Only open pull requests can be edited.');
+  }
+
+  return deps.updatePullRequest({
+    workspace: opts.workspace,
+    repoSlug: opts.repoSlug,
+    pullRequestId: pr.id,
+    email: opts.email,
+    apiToken: opts.apiToken,
+    input: {
+      title: opts.title,
+      description: opts.body,
+      draft: opts.draft ? true : opts.ready ? false : undefined
+    }
+  });
 }
 
 const createPrCommand = command({
@@ -279,6 +461,38 @@ const mergePrCommand = command({
   }
 });
 
+const editPrCommand = command({
+  name: 'edit',
+  desc: 'Edit a pull request',
+  options: {
+    selector: positional('number|url|branch').desc('Pull request selector'),
+    title: string().alias('t').desc('Set the new title'),
+    body: string().alias('b').desc('Set the new body'),
+    draft: boolean().desc('Mark the pull request as draft'),
+    ready: boolean().desc('Mark the pull request as ready for review')
+  },
+  handler: async (opts) => {
+    const { workspace, repoSlug } = getRepoContext();
+    const { email, apiToken } = resolveBitbucketCredentials(process.env);
+
+    const pr = await editPullRequest({
+      ...opts,
+      workspace,
+      repoSlug,
+      email,
+      apiToken
+    });
+
+    const url = pr.links?.html?.href;
+    if (url) {
+      console.log(`PR updated: ${url}`);
+      return;
+    }
+
+    console.log(`PR #${pr.id} updated.`);
+  }
+});
+
 const prCommand = command({
   name: 'pr',
   desc: 'Pull request commands',
@@ -289,7 +503,8 @@ const prCommand = command({
     statusPrCommand,
     checksPrCommand,
     approvePrCommand,
-    mergePrCommand
+    mergePrCommand,
+    editPrCommand
   ]
 });
 
