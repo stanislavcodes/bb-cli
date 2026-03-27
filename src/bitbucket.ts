@@ -178,6 +178,20 @@ export async function approvePullRequest(params: {
   });
 }
 
+export async function mergePullRequest(params: {
+  workspace: string;
+  repoSlug: string;
+  pullRequestId: number;
+  email: string;
+  apiToken: string;
+}): Promise<BitbucketPullRequest> {
+  return bitbucketPost<BitbucketPullRequest>({
+    path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests/${params.pullRequestId}/merge`,
+    email: params.email,
+    apiToken: params.apiToken
+  });
+}
+
 export async function getPullRequestChecks(params: {
   workspace: string;
   repoSlug: string;

@@ -6,7 +6,8 @@ import {
   getPullRequest,
   getPullRequestChecks,
   listOpenPullRequests,
-  listPullRequestApprovals
+  listPullRequestApprovals,
+  mergePullRequest
 } from './bitbucket.js';
 import { getAuthStatus, resolveBitbucketCredentials } from './env.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
@@ -249,6 +250,35 @@ const approvePrCommand = command({
   }
 });
 
+const mergePrCommand = command({
+  name: 'merge',
+  desc: 'Merge a pull request',
+  options: {
+    id: positional('id').required().desc('Pull request id')
+  },
+  handler: async (opts) => {
+    const { workspace, repoSlug } = getRepoContext();
+    const { email, apiToken } = resolveBitbucketCredentials(process.env);
+    const pullRequestId = parsePullRequestId(opts.id);
+
+    const mergedPr = await mergePullRequest({
+      workspace,
+      repoSlug,
+      pullRequestId,
+      email,
+      apiToken
+    });
+
+    const url = mergedPr.links?.html?.href;
+    if (url) {
+      console.log(`Merged PR #${pullRequestId}: ${url}`);
+      return;
+    }
+
+    console.log(`Merged PR #${pullRequestId}.`);
+  }
+});
+
 const prCommand = command({
   name: 'pr',
   desc: 'Pull request commands',
@@ -258,7 +288,8 @@ const prCommand = command({
     viewPrCommand,
     statusPrCommand,
     checksPrCommand,
-    approvePrCommand
+    approvePrCommand,
+    mergePrCommand
   ]
 });
 

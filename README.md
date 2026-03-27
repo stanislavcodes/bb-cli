@@ -112,6 +112,12 @@ Approve a pull request:
 npm run dev -- pr approve 123
 ```
 
+Merge a pull request:
+
+```bash
+npm run dev -- pr merge 123
+```
+
 ### What the commands do
 
 `bb pr create` (example: `bb pr create --title "TECH-123: Fix invoice totals" --dest main`):
@@ -141,6 +147,10 @@ npm run dev -- pr approve 123
 
 `bb pr approve <id>`:
 - sends PR approval for the given id
+
+`bb pr merge <id>`:
+- merges the PR immediately using Bitbucket defaults
+- prints merged PR URL when available
 
 ## Build
 
