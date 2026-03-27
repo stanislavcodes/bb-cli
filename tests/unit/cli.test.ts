@@ -47,6 +47,24 @@ describe('assertValidPrEditFlags', () => {
 });
 
 describe('resolveSingleOpenPullRequestForBranch', () => {
+  it('throws when no open PR matches the source branch', () => {
+    expect(() =>
+      resolveSingleOpenPullRequestForBranch(
+        [{ id: 1, title: 'A', source: { branch: { name: 'feature/other' } } }],
+        'feature/tech-123'
+      )
+    ).toThrow('No open pull request found for branch feature/tech-123.');
+  });
+
+  it('returns the matching pull request when there is exactly one match', () => {
+    expect(
+      resolveSingleOpenPullRequestForBranch(
+        [{ id: 1, title: 'A', source: { branch: { name: 'feature/tech-123' } } }],
+        'feature/tech-123'
+      )
+    ).toEqual({ id: 1, title: 'A', source: { branch: { name: 'feature/tech-123' } } });
+  });
+
   it('throws when multiple open PRs match the same source branch', () => {
     expect(() =>
       resolveSingleOpenPullRequestForBranch(
@@ -132,6 +150,27 @@ describe('editPullRequest', () => {
     expect(updatePullRequest).toHaveBeenCalledWith(
       expect.objectContaining({ input: { title: undefined, description: undefined, draft: false } })
     );
+  });
+
+  it('rejects a pull request URL from another repository', async () => {
+    await expect(
+      editPullRequest(
+        {
+          selector: 'https://bitbucket.org/other/repo/pull-requests/23',
+          title: 'Retitled',
+          workspace: 'acme',
+          repoSlug: 'widgets',
+          email: 'dev@example.com',
+          apiToken: 'token'
+        },
+        {
+          getCurrentBranch: () => 'feature/tech-123',
+          listOpenPullRequests: async () => [],
+          getPullRequest: async () => ({ id: 23, title: 'Old title', state: 'OPEN' }),
+          updatePullRequest: vi.fn()
+        }
+      )
+    ).rejects.toThrow('Pull request URL must belong to the current repository.');
   });
 
   it('rejects non-open pull requests before update', async () => {
