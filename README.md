@@ -198,3 +198,12 @@ Override with:
 ```bash
 BB_GLOBAL_SKILL_DIR=/custom/path npm run skill:push
 ```
+
+## Local development with Git Worktrees
+
+Use `.worktrees` folder for git worktrees to avoid polluting main repo with multiple branches:
+
+```bashgit worktree add .worktrees/feature-branch feature-branch
+cd .worktrees/feature-branch
+# work on feature branch here...
+```
