@@ -26,12 +26,7 @@ Use this skill when the user asks to:
 bb auth status
 ```
 
-If not authenticated, tell the user to configure credentials via env-file (default `/etc/bb-cli/credentials.env`):
-
-```env
-BITBUCKET_EMAIL=you@example.com
-BITBUCKET_API_TOKEN=your-api-token
-```
+If not authenticated, stop and ask the user to authenticate/configure `bb` first, then retry.
 
 ## Command map
 
@@ -71,15 +66,13 @@ bb pr approve <id>
 bb pr create --title "<title>" --dest <branch> [--description "<text>"]
 ```
 
-## Safety + fallback policy
+## Safety + command policy
 
-1. Use `bb` commands first and by default.
-2. Do **not** switch to raw `curl`/API calls automatically.
+1. Use `bb` commands only.
+2. Never switch to raw `curl` or direct Bitbucket API calls in this workflow.
 3. If `bb` does not support a requested action:
    - clearly say the command is not supported yet,
-   - offer to implement the missing command in this repo,
-   - only use direct API fallback if the user explicitly asks for it.
-4. Never print real secrets. Do not echo literal tokens in commands or output.
+   - offer to implement the missing `bb` command in this repo.
 
 ## Execution protocol
 
@@ -102,14 +95,11 @@ Next step: <optional suggestion>
 
 ## Troubleshooting
 
-- `Not authenticated...` → set credentials file or env vars.
-- `Authentication failed (401)...` → verify token scopes:
-  - `read:user:bitbucket`
-  - `read:repository:bitbucket`
-  - `read:pullrequest:bitbucket`
-  - `write:pullrequest:bitbucket`
+- `Not authenticated...` → ask user to configure/authenticate `bb`, then retry.
+- `Authentication failed (401)...` → ask user to verify `bb` authentication configuration.
 - `Unsupported Bitbucket origin URL` → verify git remote and SSH alias resolution.
 - `Invalid pull request id` → use positive integer id.
+- Missing command in `bb` → report unsupported action and propose implementing it.
 
 ## Examples
 
