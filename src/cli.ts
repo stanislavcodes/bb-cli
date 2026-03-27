@@ -1,4 +1,4 @@
-import { command, positional, run, string } from '@drizzle-team/brocli';
+import { boolean, command, positional, run, string } from '@drizzle-team/brocli';
 import {
   approvePullRequest,
   createPullRequest,
@@ -6,7 +6,8 @@ import {
   getPullRequest,
   getPullRequestChecks,
   listOpenPullRequests,
-  listPullRequestApprovals
+  listPullRequestApprovals,
+  updatePullRequest
 } from './bitbucket.js';
 import { getAuthStatus, resolveBitbucketCredentials } from './env.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
@@ -130,6 +131,93 @@ export function resolveSingleOpenPullRequestForBranch(
   }
 
   return matches[0];
+}
+
+export async function editPullRequest(
+  opts: {
+    selector?: string;
+    title?: string;
+    body?: string;
+    draft?: boolean;
+    ready?: boolean;
+    workspace: string;
+    repoSlug: string;
+    email: string;
+    apiToken: string;
+  },
+  deps: {
+    getCurrentBranch: () => string;
+    listOpenPullRequests: typeof listOpenPullRequests;
+    getPullRequest: typeof getPullRequest;
+    updatePullRequest: typeof updatePullRequest;
+  } = {
+    getCurrentBranch,
+    listOpenPullRequests,
+    getPullRequest,
+    updatePullRequest
+  }
+): Promise<BitbucketPullRequest> {
+  assertValidPrEditFlags(opts);
+
+  const selector = parsePrEditSelector(opts.selector);
+
+  let pr: BitbucketPullRequest;
+
+  if (selector.kind === 'current-branch') {
+    const branch = deps.getCurrentBranch();
+    const prs = await deps.listOpenPullRequests({
+      workspace: opts.workspace,
+      repoSlug: opts.repoSlug,
+      email: opts.email,
+      apiToken: opts.apiToken
+    });
+    pr = resolveSingleOpenPullRequestForBranch(prs, branch);
+  } else if (selector.kind === 'branch') {
+    const prs = await deps.listOpenPullRequests({
+      workspace: opts.workspace,
+      repoSlug: opts.repoSlug,
+      email: opts.email,
+      apiToken: opts.apiToken
+    });
+    pr = resolveSingleOpenPullRequestForBranch(prs, selector.branch);
+  } else if (selector.kind === 'url') {
+    if (selector.workspace !== opts.workspace || selector.repoSlug !== opts.repoSlug) {
+      throw new Error('Pull request URL must belong to the current repository.');
+    }
+
+    pr = await deps.getPullRequest({
+      workspace: opts.workspace,
+      repoSlug: opts.repoSlug,
+      pullRequestId: selector.pullRequestId,
+      email: opts.email,
+      apiToken: opts.apiToken
+    });
+  } else {
+    pr = await deps.getPullRequest({
+      workspace: opts.workspace,
+      repoSlug: opts.repoSlug,
+      pullRequestId: selector.pullRequestId,
+      email: opts.email,
+      apiToken: opts.apiToken
+    });
+  }
+
+  if (pr.state && pr.state !== 'OPEN') {
+    throw new Error('Only open pull requests can be edited.');
+  }
+
+  return deps.updatePullRequest({
+    workspace: opts.workspace,
+    repoSlug: opts.repoSlug,
+    pullRequestId: pr.id,
+    email: opts.email,
+    apiToken: opts.apiToken,
+    input: {
+      title: opts.title,
+      description: opts.body,
+      draft: opts.draft ? true : opts.ready ? false : undefined
+    }
+  });
 }
 
 const createPrCommand = command({
@@ -343,6 +431,38 @@ const approvePrCommand = command({
   }
 });
 
+const editPrCommand = command({
+  name: 'edit',
+  desc: 'Edit a pull request',
+  options: {
+    selector: positional('number|url|branch').desc('Pull request selector'),
+    title: string().alias('t').desc('Set the new title'),
+    body: string().alias('b').desc('Set the new body'),
+    draft: boolean().desc('Mark the pull request as draft'),
+    ready: boolean().desc('Mark the pull request as ready for review')
+  },
+  handler: async (opts) => {
+    const { workspace, repoSlug } = getRepoContext();
+    const { email, apiToken } = resolveBitbucketCredentials(process.env);
+
+    const pr = await editPullRequest({
+      ...opts,
+      workspace,
+      repoSlug,
+      email,
+      apiToken
+    });
+
+    const url = pr.links?.html?.href;
+    if (url) {
+      console.log(`PR updated: ${url}`);
+      return;
+    }
+
+    console.log(`PR #${pr.id} updated.`);
+  }
+});
+
 const prCommand = command({
   name: 'pr',
   desc: 'Pull request commands',
@@ -352,7 +472,8 @@ const prCommand = command({
     viewPrCommand,
     statusPrCommand,
     checksPrCommand,
-    approvePrCommand
+    approvePrCommand,
+    editPrCommand
   ]
 });
 

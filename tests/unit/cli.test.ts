@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertValidPrEditFlags,
+  editPullRequest,
   parseBitbucketPullRequestUrl,
   parsePrEditSelector,
   resolveSingleOpenPullRequestForBranch
@@ -58,5 +59,99 @@ describe('resolveSingleOpenPullRequestForBranch', () => {
     ).toThrow(
       'Multiple open pull requests found for branch feature/tech-123. Pass a pull request id instead.'
     );
+  });
+});
+
+describe('editPullRequest', () => {
+  it('uses the current branch when selector is omitted', async () => {
+    const updatePullRequest = vi.fn().mockResolvedValue({
+      id: 23,
+      title: 'Retitled',
+      state: 'OPEN',
+      links: { html: { href: 'https://bitbucket.org/acme/widgets/pull-requests/23' } }
+    });
+
+    await editPullRequest(
+      {
+        selector: undefined,
+        title: 'Retitled',
+        workspace: 'acme',
+        repoSlug: 'widgets',
+        email: 'dev@example.com',
+        apiToken: 'token'
+      },
+      {
+        getCurrentBranch: () => 'feature/tech-123',
+        listOpenPullRequests: async () => [
+          {
+            id: 23,
+            title: 'Old title',
+            state: 'OPEN',
+            source: { branch: { name: 'feature/tech-123' } }
+          }
+        ],
+        getPullRequest: async () => {
+          throw new Error('getPullRequest should not be called');
+        },
+        updatePullRequest
+      }
+    );
+
+    expect(updatePullRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pullRequestId: 23,
+        input: { title: 'Retitled', description: undefined, draft: undefined }
+      })
+    );
+  });
+
+  it('maps --ready to draft: false', async () => {
+    const updatePullRequest = vi.fn().mockResolvedValue({
+      id: 23,
+      title: 'Ready PR',
+      state: 'OPEN'
+    });
+
+    await editPullRequest(
+      {
+        selector: '23',
+        ready: true,
+        workspace: 'acme',
+        repoSlug: 'widgets',
+        email: 'dev@example.com',
+        apiToken: 'token'
+      },
+      {
+        getCurrentBranch: () => 'feature/tech-123',
+        listOpenPullRequests: async () => [],
+        getPullRequest: async () => ({ id: 23, title: 'Ready PR', state: 'OPEN' }),
+        updatePullRequest
+      }
+    );
+
+    expect(updatePullRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ input: { title: undefined, description: undefined, draft: false } })
+    );
+  });
+
+  it('rejects non-open pull requests before update', async () => {
+    await expect(
+      editPullRequest(
+        {
+          selector: '23',
+          title: 'Retitled',
+          workspace: 'acme',
+          repoSlug: 'widgets',
+          email: 'dev@example.com',
+          apiToken: 'token'
+        },
+        {
+          getCurrentBranch: () => 'feature/tech-123',
+          listOpenPullRequests: async () => [],
+          getPullRequest: async () => ({ id: 23, title: 'Old title', state: 'DECLINED' }),
+          updatePullRequest: vi.fn()
+        }
+      )
+    ).rejects.toThrow('Only open pull requests can be edited.');
   });
 });
