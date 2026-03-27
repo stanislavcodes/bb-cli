@@ -1,0 +1,23 @@
+{
+  "skill_name": "bb-brocli",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I'm in a Bitbucket repo. List open pull requests, then show details for PR 42.",
+      "expected_output": "Runs bb pr list, then bb pr view 42, and summarizes both outputs.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Check PR 87 checks and approve it if it's ready.",
+      "expected_output": "Runs bb pr checks 87 first, asks for/uses confirmation for approve action, then runs bb pr approve 87 if requested.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Create a PR to main with title 'TECH-901: Payment retry fix' and include a short description.",
+      "expected_output": "Runs bb pr create with title, dest main, and description; reports created PR URL or id.",
+      "files": []
+    }
+  ]
+}

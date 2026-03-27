@@ -11,7 +11,9 @@
     "prepare": "npm run build",
     "dev": "tsx src/index.ts",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "skill:push": "bash scripts/push-bb-skill.sh",
+    "skill:pull": "bash scripts/pull-bb-skill.sh"
   },
   "dependencies": {
     "@drizzle-team/brocli": "latest"

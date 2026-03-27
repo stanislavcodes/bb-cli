@@ -171,3 +171,30 @@ Alternative (without symlink):
 npm run build
 npm install -g .
 ```
+
+## Local copy of agent skill (`bb-brocli`)
+
+The skill source of truth is stored in this repo at:
+
+- `skills/bb-brocli/SKILL.md`
+- `skills/bb-brocli/evals/evals.json`
+
+Sync commands:
+
+```bash
+# Pull current global skill into project
+npm run skill:pull
+
+# Push project skill to global skills location
+npm run skill:push
+```
+
+By default, sync targets:
+
+- `$HOME/.agents/skills/bb-brocli`
+
+Override with:
+
+```bash
+BB_GLOBAL_SKILL_DIR=/custom/path npm run skill:push
+```
