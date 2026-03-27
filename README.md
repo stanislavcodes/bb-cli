@@ -112,6 +112,24 @@ Approve a pull request:
 npm run dev -- pr approve 123
 ```
 
+Edit a pull request by id:
+
+```bash
+npm run dev -- pr edit 123 --title "TECH-123: Fix invoice totals" --body "Updated PR body"
+```
+
+Mark the current branch PR as draft:
+
+```bash
+npm run dev -- pr edit --draft
+```
+
+Mark a branch-matched PR as ready:
+
+```bash
+npm run dev -- pr edit feature/tech-123 --ready
+```
+
 ### What the commands do
 
 `bb pr create` (example: `bb pr create --title "TECH-123: Fix invoice totals" --dest main`):
@@ -142,6 +160,11 @@ npm run dev -- pr approve 123
 `bb pr approve <id>`:
 - sends PR approval for the given id
 
+`bb pr edit [<number>|<url>|<branch>]`:
+- resolves the pull request in the current repository
+- supports title/body changes and draft/ready toggling
+- errors on ambiguous branch matches and cross-repo URLs
+
 ## Build
 
 ```bash
@@ -163,6 +186,7 @@ Then run from any Bitbucket repo:
 bb --help
 bb auth status
 bb pr create --title "TECH-123: Fix invoice totals" --dest main
+bb pr edit 123 --title "TECH-123: Fix invoice totals" --body "Updated PR body"
 ```
 
 Alternative (without symlink):

@@ -6,4 +6,11 @@ describe('README usage', () => {
     const readme = readFileSync('README.md', 'utf8');
     expect(readme).toContain('bb pr create --title');
   });
+
+  it('mentions bb pr edit command', () => {
+    const readme = readFileSync('README.md', 'utf8');
+    expect(readme).toContain('bb pr edit');
+    expect(readme).toContain('--draft');
+    expect(readme).toContain('--ready');
+  });
 });
