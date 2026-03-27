@@ -71,6 +71,16 @@ bb pr approve <id>
 bb pr create --title "<title>" --dest <branch> [--description "<text>"]
 ```
 
+## Safety + fallback policy
+
+1. Use `bb` commands first and by default.
+2. Do **not** switch to raw `curl`/API calls automatically.
+3. If `bb` does not support a requested action:
+   - clearly say the command is not supported yet,
+   - offer to implement the missing command in this repo,
+   - only use direct API fallback if the user explicitly asks for it.
+4. Never print real secrets. Do not echo literal tokens in commands or output.
+
 ## Execution protocol
 
 1. Restate the intent in one line.
