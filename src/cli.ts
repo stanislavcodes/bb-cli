@@ -10,6 +10,13 @@ import {
 } from './bitbucket.js';
 import { getAuthStatus, resolveBitbucketCredentials } from './env.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
+import type { BitbucketPullRequest } from './types.js';
+
+export type PrEditSelector =
+  | { kind: 'current-branch' }
+  | { kind: 'id'; pullRequestId: number }
+  | { kind: 'url'; workspace: string; repoSlug: string; pullRequestId: number }
+  | { kind: 'branch'; branch: string };
 
 function formatPrLine(pr: {
   id: number;
@@ -36,6 +43,93 @@ function parsePullRequestId(rawId: string): number {
   }
 
   return id;
+}
+
+export function parseBitbucketPullRequestUrl(raw: string): {
+  workspace: string;
+  repoSlug: string;
+  pullRequestId: number;
+} | null {
+  let url: URL;
+
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+
+  if (url.hostname.toLowerCase() !== 'bitbucket.org') {
+    return null;
+  }
+
+  const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/pull-requests\/(\d+)(?:\/.*)?$/);
+  if (!match) {
+    return null;
+  }
+
+  return {
+    workspace: match[1],
+    repoSlug: match[2],
+    pullRequestId: parsePullRequestId(match[3])
+  };
+}
+
+export function parsePrEditSelector(raw?: string): PrEditSelector {
+  if (!raw) {
+    return { kind: 'current-branch' };
+  }
+
+  const parsedUrl = parseBitbucketPullRequestUrl(raw);
+  if (parsedUrl) {
+    return { kind: 'url', ...parsedUrl };
+  }
+
+  if (/^\d+$/.test(raw)) {
+    return { kind: 'id', pullRequestId: parsePullRequestId(raw) };
+  }
+
+  return { kind: 'branch', branch: raw };
+}
+
+export function assertValidPrEditFlags(opts: {
+  title?: string;
+  body?: string;
+  draft?: boolean;
+  ready?: boolean;
+}): void {
+  if (
+    opts.title === undefined &&
+    opts.body === undefined &&
+    opts.draft !== true &&
+    opts.ready !== true
+  ) {
+    throw new Error(
+      'Nothing to edit. Provide at least one of --title, --body, --draft, or --ready.'
+    );
+  }
+
+  if (opts.draft && opts.ready) {
+    throw new Error('--draft and --ready cannot be used together.');
+  }
+}
+
+export function resolveSingleOpenPullRequestForBranch(
+  prs: BitbucketPullRequest[],
+  branch: string
+): BitbucketPullRequest {
+  const matches = prs.filter((pr) => pr.source?.branch?.name === branch);
+
+  if (matches.length === 0) {
+    throw new Error(`No open pull request found for branch ${branch}.`);
+  }
+
+  if (matches.length > 1) {
+    throw new Error(
+      `Multiple open pull requests found for branch ${branch}. Pass a pull request id instead.`
+    );
+  }
+
+  return matches[0];
 }
 
 const createPrCommand = command({
