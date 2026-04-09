@@ -4,6 +4,7 @@ import {
   editPullRequest,
   parseBitbucketPullRequestUrl,
   parsePrEditSelector,
+  resolvePrMergeOptions,
   resolveSingleOpenPullRequestForBranch
 } from '../../src/cli.js';
 
@@ -43,6 +44,27 @@ describe('assertValidPrEditFlags', () => {
     expect(() => assertValidPrEditFlags({ draft: true, ready: true })).toThrow(
       '--draft and --ready cannot be used together.'
     );
+  });
+});
+
+describe('resolvePrMergeOptions', () => {
+  it('defaults closeSourceBranch to true and leaves mergeStrategy unset', () => {
+    expect(resolvePrMergeOptions({})).toEqual({
+      closeSourceBranch: true,
+      mergeStrategy: undefined
+    });
+  });
+
+  it('preserves explicit merge options', () => {
+    expect(
+      resolvePrMergeOptions({
+        closeSourceBranch: false,
+        mergeStrategy: 'squash'
+      })
+    ).toEqual({
+      closeSourceBranch: false,
+      mergeStrategy: 'squash'
+    });
   });
 });
 

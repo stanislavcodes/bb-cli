@@ -11,6 +11,11 @@ export type PullRequestUpdateInput = {
   draft?: boolean;
 };
 
+export type PullRequestMergeInput = {
+  closeSourceBranch?: boolean;
+  mergeStrategy?: string;
+};
+
 export type BitbucketCreatePullRequestResponse = {
   id: number;
   links?: {

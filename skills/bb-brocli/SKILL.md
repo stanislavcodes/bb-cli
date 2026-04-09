@@ -1,6 +1,6 @@
 ---
 name: bb-brocli
-description: Use this skill whenever the user asks to manage Bitbucket pull requests from a local repository using the custom `bb` CLI (list, view, status, checks, approve, create, edit). Trigger even if the user does not explicitly say "bb" but asks to inspect/open/approve/check/create/edit PRs in a Bitbucket repo, including changing a PR title or description.
+description: Use this skill whenever the user asks to manage Bitbucket pull requests from a local repository using the custom `bb` CLI (list, view, status, checks, approve, merge, create, edit). Trigger even if the user does not explicitly say "bb" but asks to inspect/open/approve/check/merge/create/edit PRs in a Bitbucket repo, including changing a PR title or description.
 ---
 
 # BB Brocli Workflow
@@ -14,6 +14,7 @@ Use this skill when the user asks to:
 - view a PR by id
 - check PR status or checks
 - approve a PR
+- merge a PR by id
 - create a PR from current branch
 - edit a PR title or description by id
 - do general Bitbucket PR operations in the current git repo
@@ -67,6 +68,16 @@ bb pr approve <id>
 bb pr create --title "<title>" --dest <branch> [--description "<text>"]
 ```
 
+- Merge PR:
+
+```bash
+bb pr merge <id> [--close-source-branch] [--merge-strategy <strategy>]
+```
+
+Defaults:
+- source branch is closed after merge
+- merge strategy is omitted unless explicitly provided
+
 - Edit PR title/body:
 
 ```bash
@@ -85,7 +96,7 @@ bb pr edit <id> --title "<title>" [--body "<text>"]
 
 1. Restate the intent in one line.
 2. Prefer read-only commands first (`list`, `view`, `status`, `checks`).
-3. For mutating actions (`approve`, `create`, `edit`), confirm intent if the request is ambiguous.
+3. For mutating actions (`approve`, `merge`, `create`, `edit`), confirm intent if the request is ambiguous.
 4. Run the command.
 5. Summarize result and suggest the next useful command.
 
@@ -120,9 +131,13 @@ Next step: <optional suggestion>
 - Then (if user confirms): `bb pr approve 145`
 
 **Example 3**
+- User: "Merge PR 145 with squash"
+- Run: `bb pr merge 145 --merge-strategy squash`
+
+**Example 4**
 - User: "Create PR to main with title TECH-123"
 - Run: `bb pr create --title "TECH-123" --dest main`
 
-**Example 4**
+**Example 5**
 - User: "Update PR 145 title and description"
 - Run: `bb pr edit 145 --title "TECH-123: Fix totals" --body "Updated PR description"`

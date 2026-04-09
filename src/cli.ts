@@ -134,6 +134,16 @@ export function resolveSingleOpenPullRequestForBranch(
   return matches[0];
 }
 
+export function resolvePrMergeOptions(opts: {
+  closeSourceBranch?: boolean;
+  mergeStrategy?: string;
+}): { closeSourceBranch: boolean; mergeStrategy?: string } {
+  return {
+    closeSourceBranch: opts.closeSourceBranch ?? true,
+    mergeStrategy: opts.mergeStrategy
+  };
+}
+
 export async function editPullRequest(
   opts: {
     selector?: string;
@@ -436,7 +446,11 @@ const mergePrCommand = command({
   name: 'merge',
   desc: 'Merge a pull request',
   options: {
-    id: positional('id').required().desc('Pull request id')
+    id: positional('id').required().desc('Pull request id'),
+    closeSourceBranch: boolean()
+      .default(true)
+      .desc('Close the source branch after merge (default: true)'),
+    mergeStrategy: string().desc('Bitbucket merge strategy to use')
   },
   handler: async (opts) => {
     const { workspace, repoSlug } = getRepoContext();
@@ -448,7 +462,8 @@ const mergePrCommand = command({
       repoSlug,
       pullRequestId,
       email,
-      apiToken
+      apiToken,
+      input: resolvePrMergeOptions(opts)
     });
 
     const url = mergedPr.links?.html?.href;

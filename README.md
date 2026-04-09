@@ -118,6 +118,12 @@ Merge a pull request:
 npm run dev -- pr merge 123
 ```
 
+Merge a pull request with an explicit strategy:
+
+```bash
+npm run dev -- pr merge 123 --merge-strategy squash
+```
+
 Edit a pull request by id:
 
 ```bash
@@ -167,7 +173,10 @@ npm run dev -- pr edit feature/tech-123 --ready
 - sends PR approval for the given id
 
 `bb pr merge <id>`:
-- merges the PR immediately using Bitbucket defaults
+- merges the PR immediately
+- defaults to closing the source branch after merge
+- supports `--close-source-branch` (enabled by default)
+- supports `--merge-strategy <strategy>` to pass a Bitbucket merge strategy
 - prints merged PR URL when available
 
 `bb pr edit [<number>|<url>|<branch>]`:

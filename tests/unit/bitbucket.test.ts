@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCreatePullRequestPayload,
+  buildMergePullRequestPayload,
   buildUpdatePullRequestPayload
 } from '../../src/bitbucket.js';
 
@@ -39,5 +40,25 @@ describe('buildUpdatePullRequestPayload', () => {
 
   it('supports draft-only updates', () => {
     expect(buildUpdatePullRequestPayload({ draft: true })).toEqual({ draft: true });
+  });
+});
+
+describe('buildMergePullRequestPayload', () => {
+  it('maps merge options to Bitbucket merge payload fields', () => {
+    expect(
+      buildMergePullRequestPayload({
+        closeSourceBranch: true,
+        mergeStrategy: 'squash'
+      })
+    ).toEqual({
+      close_source_branch: true,
+      merge_strategy: 'squash'
+    });
+  });
+
+  it('omits undefined merge fields', () => {
+    expect(buildMergePullRequestPayload({ closeSourceBranch: true })).toEqual({
+      close_source_branch: true
+    });
   });
 });

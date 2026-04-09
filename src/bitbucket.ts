@@ -4,6 +4,7 @@ import type {
   BitbucketPullRequest,
   BitbucketPullRequestActivityEntry,
   PullRequestCreateInput,
+  PullRequestMergeInput,
   PullRequestUpdateInput
 } from './types.js';
 import type { BitbucketCredentials } from './env.js';
@@ -134,6 +135,15 @@ export function buildUpdatePullRequestPayload(input: PullRequestUpdateInput) {
   );
 }
 
+export function buildMergePullRequestPayload(input: PullRequestMergeInput) {
+  return Object.fromEntries(
+    Object.entries({
+      close_source_branch: input.closeSourceBranch,
+      merge_strategy: input.mergeStrategy
+    }).filter(([, value]) => value !== undefined)
+  );
+}
+
 export async function createPullRequest(params: {
   workspace: string;
   repoSlug: string;
@@ -237,11 +247,13 @@ export async function mergePullRequest(params: {
   pullRequestId: number;
   email: string;
   apiToken: string;
+  input: PullRequestMergeInput;
 }): Promise<BitbucketPullRequest> {
   return bitbucketPost<BitbucketPullRequest>({
     path: `/repositories/${params.workspace}/${params.repoSlug}/pullrequests/${params.pullRequestId}/merge`,
     email: params.email,
-    apiToken: params.apiToken
+    apiToken: params.apiToken,
+    body: buildMergePullRequestPayload(params.input)
   });
 }
 
