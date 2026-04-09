@@ -1,6 +1,6 @@
 ---
 name: bb-brocli
-description: Use this skill whenever the user asks to manage Bitbucket pull requests from a local repository using the custom `bb` CLI (list, view, status, checks, approve, create). Trigger even if the user does not explicitly say "bb" but asks to inspect/open/approve/check PRs in a Bitbucket repo.
+description: Use this skill whenever the user asks to manage Bitbucket pull requests from a local repository using the custom `bb` CLI (list, view, status, checks, approve, create, edit). Trigger even if the user does not explicitly say "bb" but asks to inspect/open/approve/check/create/edit PRs in a Bitbucket repo, including changing a PR title or description.
 ---
 
 # BB Brocli Workflow
@@ -15,6 +15,7 @@ Use this skill when the user asks to:
 - check PR status or checks
 - approve a PR
 - create a PR from current branch
+- edit a PR title or description by id
 - do general Bitbucket PR operations in the current git repo
 
 ## Preconditions
@@ -66,6 +67,12 @@ bb pr approve <id>
 bb pr create --title "<title>" --dest <branch> [--description "<text>"]
 ```
 
+- Edit PR title/body:
+
+```bash
+bb pr edit <id> --title "<title>" [--body "<text>"]
+```
+
 ## Safety + command policy
 
 1. Use `bb` commands only.
@@ -78,7 +85,7 @@ bb pr create --title "<title>" --dest <branch> [--description "<text>"]
 
 1. Restate the intent in one line.
 2. Prefer read-only commands first (`list`, `view`, `status`, `checks`).
-3. For mutating actions (`approve`, `create`), confirm intent if the request is ambiguous.
+3. For mutating actions (`approve`, `create`, `edit`), confirm intent if the request is ambiguous.
 4. Run the command.
 5. Summarize result and suggest the next useful command.
 
@@ -115,3 +122,7 @@ Next step: <optional suggestion>
 **Example 3**
 - User: "Create PR to main with title TECH-123"
 - Run: `bb pr create --title "TECH-123" --dest main`
+
+**Example 4**
+- User: "Update PR 145 title and description"
+- Run: `bb pr edit 145 --title "TECH-123: Fix totals" --body "Updated PR description"`

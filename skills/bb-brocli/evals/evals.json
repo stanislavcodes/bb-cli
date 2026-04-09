@@ -18,6 +18,12 @@
       "prompt": "Create a PR to main with title 'TECH-901: Payment retry fix' and include a short description.",
       "expected_output": "Runs bb pr create with title, dest main, and description; reports created PR URL or id.",
       "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Update PR 145 title to 'TECH-123: Fix totals' and set the description to 'Updated PR description'.",
+      "expected_output": "Runs bb pr edit 145 --title 'TECH-123: Fix totals' --body 'Updated PR description' and summarizes the result.",
+      "files": []
     }
   ]
 }
