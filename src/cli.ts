@@ -10,7 +10,7 @@ import {
   mergePullRequest,
   updatePullRequest
 } from './bitbucket.js';
-import { getAuthStatus, resolveBitbucketCredentials } from './env.js';
+import { getAuthStatus, getCredentialsFilePath, resolveBitbucketCredentials } from './env.js';
 import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
 import type { BitbucketPullRequest } from './types.js';
 
@@ -530,17 +530,12 @@ const authStatusCommand = command({
     const status = getAuthStatus(process.env);
     if (!status.loggedIn) {
       console.log(
-        'Not authenticated. Configure /etc/bb-cli/credentials.env or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.'
+        `Not authenticated. Configure ${getCredentialsFilePath(process.env)} with BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.`
       );
       return;
     }
 
-    if (status.source === 'file') {
-      console.log(`Authenticated via credentials file (${status.filePath}) as ${status.email}.`);
-      return;
-    }
-
-    console.log(`Authenticated via environment variables as ${status.email}.`);
+    console.log(`Authenticated via credentials file (${status.filePath}) as ${status.email}.`);
   }
 });
 
