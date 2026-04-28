@@ -7,7 +7,7 @@ export type BitbucketCredentials = {
   apiToken: string;
 };
 
-export type BitbucketCredentialsSource = 'file' | 'env';
+export type BitbucketCredentialsSource = 'local' | 'file' | 'env';
 
 export type ResolvedBitbucketCredentials = BitbucketCredentials & {
   source: BitbucketCredentialsSource;
@@ -104,26 +104,47 @@ export function getBitbucketCredentialsFromFile(path: string): BitbucketCredenti
   return extractCredentials(parsed, `credentials file ${path}`);
 }
 
-export function resolveBitbucketCredentials(env: NodeJS.ProcessEnv): ResolvedBitbucketCredentials {
+export function getBitbucketCredentialsFromLocalEnv(cwd: string): { credentials: BitbucketCredentials; filePath: string } | null {
+  const candidates = ['.env.local', '.env'];
+  for (const name of candidates) {
+    const fullPath = `${cwd}/${name}`;
+    const credentials = getBitbucketCredentialsFromFile(fullPath);
+    if (credentials) {
+      return { credentials, filePath: fullPath };
+    }
+  }
+  return null;
+}
+
+export function resolveBitbucketCredentials(env: NodeJS.ProcessEnv, cwd?: string): ResolvedBitbucketCredentials {
+  // 1. Local .env.local / .env in current directory
+  const effectiveCwd = cwd ?? process.cwd();
+  const local = getBitbucketCredentialsFromLocalEnv(effectiveCwd);
+  if (local) {
+    return { ...local.credentials, source: 'local', filePath: local.filePath };
+  }
+
+  // 2. Global credentials file
   const filePath = getCredentialsFilePath(env);
   const fileCredentials = getBitbucketCredentialsFromFile(filePath);
   if (fileCredentials) {
     return { ...fileCredentials, source: 'file', filePath };
   }
 
+  // 3. Process environment variables
   const envCredentials = getBitbucketCredentialsFromEnv(env);
   if (envCredentials) {
     return { ...envCredentials, source: 'env' };
   }
 
   throw new Error(
-    `No credentials found. Create ${filePath} with BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or export both variables in your shell.`
+    `No credentials found. Create a .env file in the project directory, configure ${filePath}, or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.`
   );
 }
 
-export function getAuthStatus(env: NodeJS.ProcessEnv): AuthStatus {
+export function getAuthStatus(env: NodeJS.ProcessEnv, cwd?: string): AuthStatus {
   try {
-    const resolved = resolveBitbucketCredentials(env);
+    const resolved = resolveBitbucketCredentials(env, cwd);
     return {
       loggedIn: true,
       source: resolved.source,

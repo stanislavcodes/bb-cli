@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +7,7 @@ import {
   getAuthStatus,
   getBitbucketCredentialsFromEnv,
   getBitbucketCredentialsFromFile,
+  getBitbucketCredentialsFromLocalEnv,
   getCredentialsFilePath,
   resolveBitbucketCredentials
 } from '../../src/env.js';
@@ -92,7 +93,128 @@ describe('getBitbucketCredentialsFromFile', () => {
   });
 });
 
+describe('getBitbucketCredentialsFromLocalEnv', () => {
+  it('returns null when no local env files exist', () => {
+    expect(getBitbucketCredentialsFromLocalEnv('/tmp/not-existing-dir')).toBeNull();
+  });
+
+  it('reads .env.local first', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bb-cli-env-test-'));
+
+    try {
+      writeFileSync(join(dir, '.env'), 'BITBUCKET_EMAIL=dotenv@example.com\nBITBUCKET_API_TOKEN=dotenv-token\n');
+      writeFileSync(join(dir, '.env.local'), 'BITBUCKET_EMAIL=local@example.com\nBITBUCKET_API_TOKEN=local-token\n');
+
+      const result = getBitbucketCredentialsFromLocalEnv(dir);
+      expect(result).toEqual({
+        credentials: { email: 'local@example.com', apiToken: 'local-token' },
+        filePath: join(dir, '.env.local')
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to .env when .env.local is missing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bb-cli-env-test-'));
+
+    try {
+      writeFileSync(join(dir, '.env'), 'BITBUCKET_EMAIL=dotenv@example.com\nBITBUCKET_API_TOKEN=dotenv-token\n');
+
+      const result = getBitbucketCredentialsFromLocalEnv(dir);
+      expect(result).toEqual({
+        credentials: { email: 'dotenv@example.com', apiToken: 'dotenv-token' },
+        filePath: join(dir, '.env')
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('skips .env files without Bitbucket credentials', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bb-cli-env-test-'));
+
+    try {
+      writeFileSync(join(dir, '.env'), 'OTHER_VAR=hello\n');
+
+      expect(getBitbucketCredentialsFromLocalEnv(dir)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('resolveBitbucketCredentials', () => {
+  it('prefers local .env.local over everything', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bb-cli-env-test-'));
+    const credFile = join(dir, 'credentials.env');
+
+    try {
+      writeFileSync(credFile, 'BITBUCKET_EMAIL=file@example.com\nBITBUCKET_API_TOKEN=file-token\n');
+      writeFileSync(join(dir, '.env.local'), 'BITBUCKET_EMAIL=local@example.com\nBITBUCKET_API_TOKEN=local-token\n');
+
+      const resolved = resolveBitbucketCredentials({
+        BB_CREDENTIALS_FILE: credFile,
+        BITBUCKET_EMAIL: 'env@example.com',
+        BITBUCKET_API_TOKEN: 'env-token'
+      } as NodeJS.ProcessEnv, dir);
+
+      expect(resolved).toEqual({
+        email: 'local@example.com',
+        apiToken: 'local-token',
+        source: 'local',
+        filePath: join(dir, '.env.local')
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('prefers local .env over global file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bb-cli-env-test-'));
+    const credFile = join(dir, 'credentials.env');
+
+    try {
+      writeFileSync(credFile, 'BITBUCKET_EMAIL=file@example.com\nBITBUCKET_API_TOKEN=file-token\n');
+      writeFileSync(join(dir, '.env'), 'BITBUCKET_EMAIL=dotenv@example.com\nBITBUCKET_API_TOKEN=dotenv-token\n');
+
+      const resolved = resolveBitbucketCredentials({
+        BB_CREDENTIALS_FILE: credFile,
+      } as NodeJS.ProcessEnv, dir);
+
+      expect(resolved).toEqual({
+        email: 'dotenv@example.com',
+        apiToken: 'dotenv-token',
+        source: 'local',
+        filePath: join(dir, '.env')
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('.env.local takes priority over .env', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bb-cli-env-test-'));
+
+    try {
+      writeFileSync(join(dir, '.env'), 'BITBUCKET_EMAIL=dotenv@example.com\nBITBUCKET_API_TOKEN=dotenv-token\n');
+      writeFileSync(join(dir, '.env.local'), 'BITBUCKET_EMAIL=local@example.com\nBITBUCKET_API_TOKEN=local-token\n');
+
+      const resolved = resolveBitbucketCredentials({
+        BB_CREDENTIALS_FILE: '/tmp/not-existing-credentials-file.env',
+      } as NodeJS.ProcessEnv, dir);
+
+      expect(resolved).toEqual({
+        email: 'local@example.com',
+        apiToken: 'local-token',
+        source: 'local',
+        filePath: join(dir, '.env.local')
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('prefers file credentials over process env credentials', () => {
     const dir = mkdtempSync(join(tmpdir(), 'bb-cli-env-test-'));
     const file = join(dir, 'credentials.env');
@@ -104,7 +226,7 @@ describe('resolveBitbucketCredentials', () => {
         BB_CREDENTIALS_FILE: file,
         BITBUCKET_EMAIL: 'env@example.com',
         BITBUCKET_API_TOKEN: 'env-token'
-      } as NodeJS.ProcessEnv);
+      } as NodeJS.ProcessEnv, '/tmp/not-existing-dir');
 
       expect(resolved).toEqual({
         email: 'file@example.com',
@@ -122,7 +244,7 @@ describe('resolveBitbucketCredentials', () => {
       BB_CREDENTIALS_FILE: '/tmp/not-existing-credentials-file.env',
       BITBUCKET_EMAIL: 'env@example.com',
       BITBUCKET_API_TOKEN: 'env-token'
-    } as NodeJS.ProcessEnv);
+    } as NodeJS.ProcessEnv, '/tmp/not-existing-dir');
 
     expect(resolved).toEqual({
       email: 'env@example.com',
@@ -135,7 +257,7 @@ describe('resolveBitbucketCredentials', () => {
     expect(() =>
       resolveBitbucketCredentials({
         BB_CREDENTIALS_FILE: '/tmp/not-existing-credentials-file.env'
-      } as NodeJS.ProcessEnv)
+      } as NodeJS.ProcessEnv, '/tmp/not-existing-dir')
     ).toThrow('No credentials found.');
   });
 });
@@ -148,7 +270,7 @@ describe('getAuthStatus', () => {
     try {
       writeFileSync(file, 'BITBUCKET_EMAIL=file@example.com\nBITBUCKET_API_TOKEN=file-token\n');
 
-      const status = getAuthStatus({ BB_CREDENTIALS_FILE: file } as NodeJS.ProcessEnv);
+      const status = getAuthStatus({ BB_CREDENTIALS_FILE: file } as NodeJS.ProcessEnv, '/tmp/not-existing-dir');
 
       expect(status).toEqual({
         loggedIn: true,
@@ -162,7 +284,7 @@ describe('getAuthStatus', () => {
   });
 
   it('reports not logged in when no credentials are available', () => {
-    const status = getAuthStatus({ BB_CREDENTIALS_FILE: '/tmp/not-existing-credentials-file.env' } as NodeJS.ProcessEnv);
+    const status = getAuthStatus({ BB_CREDENTIALS_FILE: '/tmp/not-existing-credentials-file.env' } as NodeJS.ProcessEnv, '/tmp/not-existing-dir');
     expect(status).toEqual({ loggedIn: false });
   });
 });

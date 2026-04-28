@@ -113,7 +113,7 @@ Next step: <optional suggestion>
 
 ## Troubleshooting
 
-- `Not authenticated...` → ask user to configure/authenticate `bb`, then retry.
+- `Not authenticated...` → ask user to add `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN` to a `.env` or `.env.local` file in the project root (preferred for per-project accounts), or configure the global credentials file / environment variables, then retry.
 - `Authentication failed (401)...` → ask user to verify `bb` authentication configuration.
 - `Unsupported Bitbucket origin URL` → verify git remote and SSH alias resolution.
 - `Invalid pull request id` → use positive integer id.

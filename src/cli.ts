@@ -580,12 +580,18 @@ const authStatusCommand = command({
     const status = getAuthStatus(process.env);
     if (!status.loggedIn) {
       console.log(
-        "Not authenticated. Configure /etc/bb-cli/credentials.env or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.",
+        "Not authenticated. Create a .env (or .env.local) file in the project directory, configure /etc/bb-cli/credentials.env, or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.",
       );
       return;
     }
 
     const maskedEmail = maskEmail(status.email!);
+    if (status.source === "local") {
+      console.log(
+        `Authenticated via local env file (${status.filePath}) as ${maskedEmail}.`,
+      );
+      return;
+    }
     if (status.source === "file") {
       console.log(
         `Authenticated via credentials file (${status.filePath}) as ${maskedEmail}.`,
