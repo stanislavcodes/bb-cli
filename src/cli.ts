@@ -33,6 +33,24 @@ function formatPrLine(pr: {
   return `#${pr.id} ${pr.title} (${source} -> ${destination})${url ? ` ${url}` : ''}`;
 }
 
+export function formatPrDetails(pr: BitbucketPullRequest): string[] {
+  const lines = [formatPrLine(pr)];
+
+  if (pr.state) {
+    lines.push(`State: ${pr.state}`);
+  }
+
+  const author = pr.author?.display_name ?? pr.author?.nickname ?? pr.author?.username;
+  if (author) {
+    lines.push(`Author: ${author}`);
+  }
+
+  lines.push('Description:');
+  lines.push(pr.description?.trimEnd() || '(empty)');
+
+  return lines;
+}
+
 function getRepoContext(): { workspace: string; repoSlug: string } {
   const origin = getOriginUrl();
   return parseBitbucketOriginUrl(origin);
@@ -311,14 +329,7 @@ const viewPrCommand = command({
       apiToken
     });
 
-    console.log(formatPrLine(pr));
-    if (pr.state) {
-      console.log(`State: ${pr.state}`);
-    }
-    const author = pr.author?.display_name ?? pr.author?.nickname ?? pr.author?.username;
-    if (author) {
-      console.log(`Author: ${author}`);
-    }
+    console.log(formatPrDetails(pr).join('\n'));
   }
 });
 

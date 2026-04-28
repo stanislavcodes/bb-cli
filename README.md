@@ -149,7 +149,7 @@ npm run dev -- pr edit feature/tech-123 --ready
 
 `bb pr view <id>`:
 - fetches detailed PR info for a single PR id
-- prints title, state, author, branches and URL
+- prints title, state, author, branches, URL, and raw markdown description
 
 `bb pr status` (current repository):
 - fetches your user identity

@@ -2,11 +2,43 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   assertValidPrEditFlags,
   editPullRequest,
+  formatPrDetails,
   parseBitbucketPullRequestUrl,
   parsePrEditSelector,
   resolvePrMergeOptions,
   resolveSingleOpenPullRequestForBranch
 } from '../../src/cli.js';
+
+describe('formatPrDetails', () => {
+  it('includes the raw markdown description', () => {
+    expect(
+      formatPrDetails({
+        id: 23,
+        title: 'Add widgets',
+        state: 'OPEN',
+        description: '## Summary\n\n- Add **widgets**',
+        source: { branch: { name: 'feature/widgets' } },
+        destination: { branch: { name: 'main' } },
+        author: { display_name: 'Ada Lovelace' },
+        links: { html: { href: 'https://bitbucket.org/acme/widgets/pull-requests/23' } }
+      })
+    ).toEqual([
+      '#23 Add widgets (feature/widgets -> main) https://bitbucket.org/acme/widgets/pull-requests/23',
+      'State: OPEN',
+      'Author: Ada Lovelace',
+      'Description:',
+      '## Summary\n\n- Add **widgets**'
+    ]);
+  });
+
+  it('shows an empty marker when there is no description', () => {
+    expect(formatPrDetails({ id: 23, title: 'Add widgets' })).toEqual([
+      '#23 Add widgets (? -> ?)',
+      'Description:',
+      '(empty)'
+    ]);
+  });
+});
 
 describe('parsePrEditSelector', () => {
   it('treats missing selector as current-branch', () => {
