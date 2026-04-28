@@ -20,6 +20,13 @@ export type PrEditSelector =
   | { kind: 'url'; workspace: string; repoSlug: string; pullRequestId: number }
   | { kind: 'branch'; branch: string };
 
+function maskEmail(email: string): string {
+  const [local, domain] = email.split('@');
+  if (!domain) return '***';
+  const maskedLocal = local.length <= 2 ? '*'.repeat(local.length) : local[0] + '*'.repeat(local.length - 2) + local[local.length - 1];
+  return `${maskedLocal}@${domain}`;
+}
+
 function formatPrLine(pr: {
   id: number;
   title: string;
@@ -546,7 +553,8 @@ const authStatusCommand = command({
       return;
     }
 
-    console.log(`Authenticated via credentials file (${status.filePath}) as ${status.email}.`);
+    const maskedEmail = maskEmail(status.email!);
+    console.log(`Authenticated via credentials file (${status.filePath}) as ${maskedEmail}.`);
   }
 });
 
