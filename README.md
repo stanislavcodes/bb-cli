@@ -51,13 +51,22 @@ sudo chown root:root /etc/bb-cli/credentials.env
 sudo chmod 600 /etc/bb-cli/credentials.env
 ```
 
+## Optional process env fallback
+
+If credentials file is missing, `bb` falls back to shell env vars:
+
+```bash
+export BITBUCKET_EMAIL=you@example.com
+export BITBUCKET_API_TOKEN=your-api-token
+```
+
 ## Auth command
 
 ```bash
 bb auth status
 ```
 
-Shows whether credentials were loaded from the credentials file.
+Shows whether credentials were loaded from file or process env.
 
 ## Usage
 
@@ -138,13 +147,13 @@ npm run dev -- pr edit feature/tech-123 --ready
 `bb pr create` (example: `bb pr create --title "TECH-123: Fix invoice totals" --dest main`):
 - reads current git branch as source
 - parses `origin` remote to derive Bitbucket workspace and repo slug (supports SSH aliases from `~/.ssh/config`)
-- resolves auth from the credentials file
+- resolves auth from credentials file or env
 - calls Bitbucket Cloud REST API to create the PR
 - prints resulting PR URL
 
 `bb pr list`:
 - parses `origin` remote to derive Bitbucket workspace and repo slug (supports SSH aliases from `~/.ssh/config`)
-- resolves auth from the credentials file
+- resolves auth from credentials file or env
 - lists open PRs as readable lines: `#id title (source -> destination) <url>`
 
 `bb pr view <id>`:

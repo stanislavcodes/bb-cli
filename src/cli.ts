@@ -1,4 +1,10 @@
-import { boolean, command, positional, run, string } from '@drizzle-team/brocli';
+import {
+  boolean,
+  command,
+  positional,
+  run,
+  string,
+} from "@drizzle-team/brocli";
 import {
   approvePullRequest,
   createPullRequest,
@@ -8,22 +14,29 @@ import {
   listOpenPullRequests,
   listPullRequestApprovals,
   mergePullRequest,
-  updatePullRequest
-} from './bitbucket.js';
-import { getAuthStatus, getCredentialsFilePath, resolveBitbucketCredentials } from './env.js';
-import { getCurrentBranch, getOriginUrl, parseBitbucketOriginUrl } from './git.js';
-import type { BitbucketPullRequest } from './types.js';
+  updatePullRequest,
+} from "./bitbucket.js";
+import { getAuthStatus, resolveBitbucketCredentials } from "./env.js";
+import {
+  getCurrentBranch,
+  getOriginUrl,
+  parseBitbucketOriginUrl,
+} from "./git.js";
+import type { BitbucketPullRequest } from "./types.js";
 
 export type PrEditSelector =
-  | { kind: 'current-branch' }
-  | { kind: 'id'; pullRequestId: number }
-  | { kind: 'url'; workspace: string; repoSlug: string; pullRequestId: number }
-  | { kind: 'branch'; branch: string };
+  | { kind: "current-branch" }
+  | { kind: "id"; pullRequestId: number }
+  | { kind: "url"; workspace: string; repoSlug: string; pullRequestId: number }
+  | { kind: "branch"; branch: string };
 
 function maskEmail(email: string): string {
-  const [local, domain] = email.split('@');
-  if (!domain) return '***';
-  const maskedLocal = local.length <= 2 ? '*'.repeat(local.length) : local[0] + '*'.repeat(local.length - 2) + local[local.length - 1];
+  const [local, domain] = email.split("@");
+  if (!domain) return "***";
+  const maskedLocal =
+    local.length <= 2
+      ? "*".repeat(local.length)
+      : local[0] + "*".repeat(local.length - 2) + local[local.length - 1];
   return `${maskedLocal}@${domain}`;
 }
 
@@ -34,10 +47,10 @@ function formatPrLine(pr: {
   destination?: { branch?: { name?: string } };
   links?: { html?: { href?: string } };
 }): string {
-  const source = pr.source?.branch?.name ?? '?';
-  const destination = pr.destination?.branch?.name ?? '?';
-  const url = pr.links?.html?.href ?? '';
-  return `#${pr.id} ${pr.title} (${source} -> ${destination})${url ? ` ${url}` : ''}`;
+  const source = pr.source?.branch?.name ?? "?";
+  const destination = pr.destination?.branch?.name ?? "?";
+  const url = pr.links?.html?.href ?? "";
+  return `#${pr.id} ${pr.title} (${source} -> ${destination})${url ? ` ${url}` : ""}`;
 }
 
 export function formatPrDetails(pr: BitbucketPullRequest): string[] {
@@ -47,13 +60,14 @@ export function formatPrDetails(pr: BitbucketPullRequest): string[] {
     lines.push(`State: ${pr.state}`);
   }
 
-  const author = pr.author?.display_name ?? pr.author?.nickname ?? pr.author?.username;
+  const author =
+    pr.author?.display_name ?? pr.author?.nickname ?? pr.author?.username;
   if (author) {
     lines.push(`Author: ${author}`);
   }
 
-  lines.push('Description:');
-  lines.push(pr.description?.trimEnd() || '(empty)');
+  lines.push("Description:");
+  lines.push(pr.description?.trimEnd() || "(empty)");
 
   return lines;
 }
@@ -66,7 +80,9 @@ function getRepoContext(): { workspace: string; repoSlug: string } {
 function parsePullRequestId(rawId: string): number {
   const id = Number(rawId);
   if (!Number.isInteger(id) || id <= 0) {
-    throw new Error(`Invalid pull request id: ${rawId}. Use a positive integer.`);
+    throw new Error(
+      `Invalid pull request id: ${rawId}. Use a positive integer.`,
+    );
   }
 
   return id;
@@ -85,11 +101,13 @@ export function parseBitbucketPullRequestUrl(raw: string): {
     return null;
   }
 
-  if (url.hostname.toLowerCase() !== 'bitbucket.org') {
+  if (url.hostname.toLowerCase() !== "bitbucket.org") {
     return null;
   }
 
-  const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/pull-requests\/(\d+)(?:\/.*)?$/);
+  const match = url.pathname.match(
+    /^\/([^/]+)\/([^/]+)\/pull-requests\/(\d+)(?:\/.*)?$/,
+  );
   if (!match) {
     return null;
   }
@@ -97,25 +115,25 @@ export function parseBitbucketPullRequestUrl(raw: string): {
   return {
     workspace: match[1],
     repoSlug: match[2],
-    pullRequestId: parsePullRequestId(match[3])
+    pullRequestId: parsePullRequestId(match[3]),
   };
 }
 
 export function parsePrEditSelector(raw?: string): PrEditSelector {
   if (!raw) {
-    return { kind: 'current-branch' };
+    return { kind: "current-branch" };
   }
 
   const parsedUrl = parseBitbucketPullRequestUrl(raw);
   if (parsedUrl) {
-    return { kind: 'url', ...parsedUrl };
+    return { kind: "url", ...parsedUrl };
   }
 
   if (/^\d+$/.test(raw)) {
-    return { kind: 'id', pullRequestId: parsePullRequestId(raw) };
+    return { kind: "id", pullRequestId: parsePullRequestId(raw) };
   }
 
-  return { kind: 'branch', branch: raw };
+  return { kind: "branch", branch: raw };
 }
 
 export function assertValidPrEditFlags(opts: {
@@ -131,18 +149,18 @@ export function assertValidPrEditFlags(opts: {
     opts.ready !== true
   ) {
     throw new Error(
-      'Nothing to edit. Provide at least one of --title, --body, --draft, or --ready.'
+      "Nothing to edit. Provide at least one of --title, --body, --draft, or --ready.",
     );
   }
 
   if (opts.draft && opts.ready) {
-    throw new Error('--draft and --ready cannot be used together.');
+    throw new Error("--draft and --ready cannot be used together.");
   }
 }
 
 export function resolveSingleOpenPullRequestForBranch(
   prs: BitbucketPullRequest[],
-  branch: string
+  branch: string,
 ): BitbucketPullRequest {
   const matches = prs.filter((pr) => pr.source?.branch?.name === branch);
 
@@ -152,7 +170,7 @@ export function resolveSingleOpenPullRequestForBranch(
 
   if (matches.length > 1) {
     throw new Error(
-      `Multiple open pull requests found for branch ${branch}. Pass a pull request id instead.`
+      `Multiple open pull requests found for branch ${branch}. Pass a pull request id instead.`,
     );
   }
 
@@ -165,7 +183,7 @@ export function resolvePrMergeOptions(opts: {
 }): { closeSourceBranch: boolean; mergeStrategy?: string } {
   return {
     closeSourceBranch: opts.closeSourceBranch ?? true,
-    mergeStrategy: opts.mergeStrategy
+    mergeStrategy: opts.mergeStrategy,
   };
 }
 
@@ -190,8 +208,8 @@ export async function editPullRequest(
     getCurrentBranch,
     listOpenPullRequests,
     getPullRequest,
-    updatePullRequest
-  }
+    updatePullRequest,
+  },
 ): Promise<BitbucketPullRequest> {
   assertValidPrEditFlags(opts);
 
@@ -199,26 +217,31 @@ export async function editPullRequest(
 
   let pr: BitbucketPullRequest;
 
-  if (selector.kind === 'current-branch') {
+  if (selector.kind === "current-branch") {
     const branch = deps.getCurrentBranch();
     const prs = await deps.listOpenPullRequests({
       workspace: opts.workspace,
       repoSlug: opts.repoSlug,
       email: opts.email,
-      apiToken: opts.apiToken
+      apiToken: opts.apiToken,
     });
     pr = resolveSingleOpenPullRequestForBranch(prs, branch);
-  } else if (selector.kind === 'branch') {
+  } else if (selector.kind === "branch") {
     const prs = await deps.listOpenPullRequests({
       workspace: opts.workspace,
       repoSlug: opts.repoSlug,
       email: opts.email,
-      apiToken: opts.apiToken
+      apiToken: opts.apiToken,
     });
     pr = resolveSingleOpenPullRequestForBranch(prs, selector.branch);
-  } else if (selector.kind === 'url') {
-    if (selector.workspace !== opts.workspace || selector.repoSlug !== opts.repoSlug) {
-      throw new Error('Pull request URL must belong to the current repository.');
+  } else if (selector.kind === "url") {
+    if (
+      selector.workspace !== opts.workspace ||
+      selector.repoSlug !== opts.repoSlug
+    ) {
+      throw new Error(
+        "Pull request URL must belong to the current repository.",
+      );
     }
 
     pr = await deps.getPullRequest({
@@ -226,7 +249,7 @@ export async function editPullRequest(
       repoSlug: opts.repoSlug,
       pullRequestId: selector.pullRequestId,
       email: opts.email,
-      apiToken: opts.apiToken
+      apiToken: opts.apiToken,
     });
   } else {
     pr = await deps.getPullRequest({
@@ -234,12 +257,12 @@ export async function editPullRequest(
       repoSlug: opts.repoSlug,
       pullRequestId: selector.pullRequestId,
       email: opts.email,
-      apiToken: opts.apiToken
+      apiToken: opts.apiToken,
     });
   }
 
-  if (pr.state && pr.state !== 'OPEN') {
-    throw new Error('Only open pull requests can be edited.');
+  if (pr.state && pr.state !== "OPEN") {
+    throw new Error("Only open pull requests can be edited.");
   }
 
   return deps.updatePullRequest({
@@ -251,18 +274,18 @@ export async function editPullRequest(
     input: {
       title: opts.title,
       description: opts.body,
-      draft: opts.draft ? true : opts.ready ? false : undefined
-    }
+      draft: opts.draft ? true : opts.ready ? false : undefined,
+    },
   });
 }
 
 const createPrCommand = command({
-  name: 'create',
-  desc: 'Create a pull request in Bitbucket from the current branch',
+  name: "create",
+  desc: "Create a pull request in Bitbucket from the current branch",
   options: {
-    title: string().required().desc('Pull request title'),
-    description: string().desc('Pull request description'),
-    dest: string().default('main').desc('Destination branch (default: main)')
+    title: string().required().desc("Pull request title"),
+    description: string().desc("Pull request description"),
+    dest: string().default("main").desc("Destination branch (default: main)"),
   },
   handler: async (opts) => {
     const sourceBranch = getCurrentBranch();
@@ -278,8 +301,8 @@ const createPrCommand = command({
         title: opts.title,
         description: opts.description,
         sourceBranch,
-        destinationBranch: opts.dest
-      }
+        destinationBranch: opts.dest,
+      },
     });
 
     const url = pr.links?.html?.href;
@@ -289,12 +312,12 @@ const createPrCommand = command({
     }
 
     console.log(`PR created with id ${pr.id}`);
-  }
+  },
 });
 
 const listPrCommand = command({
-  name: 'list',
-  desc: 'List open pull requests for the current repository',
+  name: "list",
+  desc: "List open pull requests for the current repository",
   handler: async () => {
     const { workspace, repoSlug } = getRepoContext();
     const { email, apiToken } = resolveBitbucketCredentials(process.env);
@@ -303,25 +326,25 @@ const listPrCommand = command({
       workspace,
       repoSlug,
       email,
-      apiToken
+      apiToken,
     });
 
     if (prs.length === 0) {
-      console.log('No open pull requests.');
+      console.log("No open pull requests.");
       return;
     }
 
     for (const pr of prs) {
       console.log(formatPrLine(pr));
     }
-  }
+  },
 });
 
 const viewPrCommand = command({
-  name: 'view',
-  desc: 'View details of a pull request',
+  name: "view",
+  desc: "View details of a pull request",
   options: {
-    id: positional('id').required().desc('Pull request id')
+    id: positional("id").required().desc("Pull request id"),
   },
   handler: async (opts) => {
     const { workspace, repoSlug } = getRepoContext();
@@ -333,28 +356,33 @@ const viewPrCommand = command({
       repoSlug,
       pullRequestId,
       email,
-      apiToken
+      apiToken,
     });
 
-    console.log(formatPrDetails(pr).join('\n'));
-  }
+    console.log(formatPrDetails(pr).join("\n"));
+  },
 });
 
 const statusPrCommand = command({
-  name: 'status',
-  desc: 'Show pull request status for current repository (opened by me / awaiting my review)',
+  name: "status",
+  desc: "Show pull request status for current repository (opened by me / awaiting my review)",
   handler: async () => {
     const { workspace, repoSlug } = getRepoContext();
     const { email, apiToken } = resolveBitbucketCredentials(process.env);
 
     const [me, openPrs] = await Promise.all([
       getCurrentAuthenticatedUserDetails(email, apiToken),
-      listOpenPullRequests({ workspace, repoSlug, email, apiToken })
+      listOpenPullRequests({ workspace, repoSlug, email, apiToken }),
     ]);
 
     const myUuid = me.uuid;
 
-    const openedByMe = openPrs.filter((pr) => pr.author?.username === me.username || pr.author?.nickname === me.nickname || pr.author?.display_name === me.display_name);
+    const openedByMe = openPrs.filter(
+      (pr) =>
+        pr.author?.username === me.username ||
+        pr.author?.nickname === me.nickname ||
+        pr.author?.display_name === me.display_name,
+    );
 
     const awaitingMyReview: typeof openPrs = [];
 
@@ -369,43 +397,47 @@ const statusPrCommand = command({
           repoSlug,
           pullRequestId: pr.id,
           email,
-          apiToken
+          apiToken,
         });
 
-        const approvedByMe = activities.some((entry) => entry.approval?.user?.uuid === myUuid);
+        const approvedByMe = activities.some(
+          (entry) => entry.approval?.user?.uuid === myUuid,
+        );
         if (!approvedByMe) {
           awaitingMyReview.push(pr);
         }
       }
     }
 
-    console.log('Opened by me:');
+    console.log("Opened by me:");
     if (openedByMe.length === 0) {
-      console.log('  (none)');
+      console.log("  (none)");
     } else {
       for (const pr of openedByMe) {
         console.log(`  ${formatPrLine(pr)}`);
       }
     }
 
-    console.log('Awaiting my review:');
+    console.log("Awaiting my review:");
     if (!myUuid) {
-      console.log('  (cannot determine reviewer identity from API user payload)');
+      console.log(
+        "  (cannot determine reviewer identity from API user payload)",
+      );
     } else if (awaitingMyReview.length === 0) {
-      console.log('  (none)');
+      console.log("  (none)");
     } else {
       for (const pr of awaitingMyReview) {
         console.log(`  ${formatPrLine(pr)}`);
       }
     }
-  }
+  },
 });
 
 const checksPrCommand = command({
-  name: 'checks',
-  desc: 'Show CI/build checks for a pull request',
+  name: "checks",
+  desc: "Show CI/build checks for a pull request",
   options: {
-    id: positional('id').required().desc('Pull request id')
+    id: positional("id").required().desc("Pull request id"),
   },
   handler: async (opts) => {
     const { workspace, repoSlug } = getRepoContext();
@@ -417,31 +449,31 @@ const checksPrCommand = command({
       repoSlug,
       pullRequestId,
       email,
-      apiToken
+      apiToken,
     });
 
     if (statuses.length === 0) {
-      console.log('No checks found for this pull request.');
+      console.log("No checks found for this pull request.");
       return;
     }
 
     for (const status of statuses) {
-      const state = status.state ?? 'UNKNOWN';
-      const name = status.name ?? status.key ?? 'unnamed-check';
-      const description = status.description ? ` - ${status.description}` : '';
+      const state = status.state ?? "UNKNOWN";
+      const name = status.name ?? status.key ?? "unnamed-check";
+      const description = status.description ? ` - ${status.description}` : "";
       console.log(`[${state}] ${name}${description}`);
       if (status.url) {
         console.log(`  ${status.url}`);
       }
     }
-  }
+  },
 });
 
 const approvePrCommand = command({
-  name: 'approve',
-  desc: 'Approve a pull request',
+  name: "approve",
+  desc: "Approve a pull request",
   options: {
-    id: positional('id').required().desc('Pull request id')
+    id: positional("id").required().desc("Pull request id"),
   },
   handler: async (opts) => {
     const { workspace, repoSlug } = getRepoContext();
@@ -453,22 +485,22 @@ const approvePrCommand = command({
       repoSlug,
       pullRequestId,
       email,
-      apiToken
+      apiToken,
     });
 
     console.log(`Approved PR #${pullRequestId}.`);
-  }
+  },
 });
 
 const mergePrCommand = command({
-  name: 'merge',
-  desc: 'Merge a pull request',
+  name: "merge",
+  desc: "Merge a pull request",
   options: {
-    id: positional('id').required().desc('Pull request id'),
+    id: positional("id").required().desc("Pull request id"),
     closeSourceBranch: boolean()
       .default(true)
-      .desc('Close the source branch after merge (default: true)'),
-    mergeStrategy: string().desc('Bitbucket merge strategy to use')
+      .desc("Close the source branch after merge (default: true)"),
+    mergeStrategy: string().desc("Bitbucket merge strategy to use"),
   },
   handler: async (opts) => {
     const { workspace, repoSlug } = getRepoContext();
@@ -481,7 +513,7 @@ const mergePrCommand = command({
       pullRequestId,
       email,
       apiToken,
-      input: resolvePrMergeOptions(opts)
+      input: resolvePrMergeOptions(opts),
     });
 
     const url = mergedPr.links?.html?.href;
@@ -491,18 +523,18 @@ const mergePrCommand = command({
     }
 
     console.log(`Merged PR #${pullRequestId}.`);
-  }
+  },
 });
 
 const editPrCommand = command({
-  name: 'edit',
-  desc: 'Edit a pull request',
+  name: "edit",
+  desc: "Edit a pull request",
   options: {
-    selector: positional('number|url|branch').desc('Pull request selector'),
-    title: string().alias('t').desc('Set the new title'),
-    body: string().alias('b').desc('Set the new body'),
-    draft: boolean().desc('Mark the pull request as draft'),
-    ready: boolean().desc('Mark the pull request as ready for review')
+    selector: positional("number|url|branch").desc("Pull request selector"),
+    title: string().alias("t").desc("Set the new title"),
+    body: string().alias("b").desc("Set the new body"),
+    draft: boolean().desc("Mark the pull request as draft"),
+    ready: boolean().desc("Mark the pull request as ready for review"),
   },
   handler: async (opts) => {
     const { workspace, repoSlug } = getRepoContext();
@@ -513,7 +545,7 @@ const editPrCommand = command({
       workspace,
       repoSlug,
       email,
-      apiToken
+      apiToken,
     });
 
     const url = pr.links?.html?.href;
@@ -523,12 +555,12 @@ const editPrCommand = command({
     }
 
     console.log(`PR #${pr.id} updated.`);
-  }
+  },
 });
 
 const prCommand = command({
-  name: 'pr',
-  desc: 'Pull request commands',
+  name: "pr",
+  desc: "Pull request commands",
   subcommands: [
     createPrCommand,
     listPrCommand,
@@ -537,43 +569,51 @@ const prCommand = command({
     checksPrCommand,
     approvePrCommand,
     mergePrCommand,
-    editPrCommand
-  ]
+    editPrCommand,
+  ],
 });
 
 const authStatusCommand = command({
-  name: 'status',
-  desc: 'Show current authentication status',
+  name: "status",
+  desc: "Show current authentication status",
   handler: () => {
     const status = getAuthStatus(process.env);
     if (!status.loggedIn) {
       console.log(
-        `Not authenticated. Configure ${getCredentialsFilePath(process.env)} with BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.`
+        "Not authenticated. Configure /etc/bb-cli/credentials.env or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.",
       );
       return;
     }
 
     const maskedEmail = maskEmail(status.email!);
-    console.log(`Authenticated via credentials file (${status.filePath}) as ${maskedEmail}.`);
-  }
+    if (status.source === "file") {
+      console.log(
+        `Authenticated via credentials file (${status.filePath}) as ${maskedEmail}.`,
+      );
+      return;
+    }
+
+    console.log(`Authenticated via environment variables as ${maskedEmail}.`);
+  },
 });
 
 const authCommand = command({
-  name: 'auth',
-  desc: 'Authentication commands',
-  subcommands: [authStatusCommand]
+  name: "auth",
+  desc: "Authentication commands",
+  subcommands: [authStatusCommand],
 });
 
 export async function runCli(argv: string[]): Promise<void> {
   try {
     await run([prCommand, authCommand], {
-      name: 'bb',
-      description: 'Bitbucket local CLI',
-      version: '0.1.0',
-      argSource: ['node', 'bb', ...argv]
+      name: "bb",
+      description: "Bitbucket local CLI",
+      version: "0.1.0",
+      argSource: ["node", "bb", ...argv],
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown CLI error';
+    const message =
+      error instanceof Error ? error.message : "Unknown CLI error";
     console.error(`Error: ${message}`);
     process.exitCode = 1;
   }

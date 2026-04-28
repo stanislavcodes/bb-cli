@@ -5,10 +5,36 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CREDENTIALS_FILE,
   getAuthStatus,
+  getBitbucketCredentialsFromEnv,
   getBitbucketCredentialsFromFile,
   getCredentialsFilePath,
   resolveBitbucketCredentials
 } from '../../src/env.js';
+
+describe('getBitbucketCredentialsFromEnv', () => {
+  it('returns null when vars are absent', () => {
+    expect(getBitbucketCredentialsFromEnv({} as NodeJS.ProcessEnv)).toBeNull();
+  });
+
+  it('returns credentials when both vars are set', () => {
+    expect(
+      getBitbucketCredentialsFromEnv({
+        BITBUCKET_EMAIL: 'alice@example.com',
+        BITBUCKET_API_TOKEN: 'token-123'
+      } as NodeJS.ProcessEnv)
+    ).toEqual({ email: 'alice@example.com', apiToken: 'token-123' });
+  });
+
+  it('throws when only one variable is set', () => {
+    expect(() =>
+      getBitbucketCredentialsFromEnv({
+        BITBUCKET_EMAIL: 'alice@example.com'
+      } as NodeJS.ProcessEnv)
+    ).toThrow(
+      'Both BITBUCKET_EMAIL and BITBUCKET_API_TOKEN must be set together (environment variables).'
+    );
+  });
+});
 
 describe('getCredentialsFilePath', () => {
   it('uses default path when override is not set', () => {
@@ -67,7 +93,7 @@ describe('getBitbucketCredentialsFromFile', () => {
 });
 
 describe('resolveBitbucketCredentials', () => {
-  it('loads credentials from the configured file', () => {
+  it('prefers file credentials over process env credentials', () => {
     const dir = mkdtempSync(join(tmpdir(), 'bb-cli-env-test-'));
     const file = join(dir, 'credentials.env');
 
@@ -75,7 +101,9 @@ describe('resolveBitbucketCredentials', () => {
       writeFileSync(file, 'BITBUCKET_EMAIL=file@example.com\nBITBUCKET_API_TOKEN=file-token\n');
 
       const resolved = resolveBitbucketCredentials({
-        BB_CREDENTIALS_FILE: file
+        BB_CREDENTIALS_FILE: file,
+        BITBUCKET_EMAIL: 'env@example.com',
+        BITBUCKET_API_TOKEN: 'env-token'
       } as NodeJS.ProcessEnv);
 
       expect(resolved).toEqual({
@@ -89,7 +117,21 @@ describe('resolveBitbucketCredentials', () => {
     }
   });
 
-  it('throws when no credentials file is available', () => {
+  it('falls back to process env when file is missing', () => {
+    const resolved = resolveBitbucketCredentials({
+      BB_CREDENTIALS_FILE: '/tmp/not-existing-credentials-file.env',
+      BITBUCKET_EMAIL: 'env@example.com',
+      BITBUCKET_API_TOKEN: 'env-token'
+    } as NodeJS.ProcessEnv);
+
+    expect(resolved).toEqual({
+      email: 'env@example.com',
+      apiToken: 'env-token',
+      source: 'env'
+    });
+  });
+
+  it('throws when no credentials are available', () => {
     expect(() =>
       resolveBitbucketCredentials({
         BB_CREDENTIALS_FILE: '/tmp/not-existing-credentials-file.env'

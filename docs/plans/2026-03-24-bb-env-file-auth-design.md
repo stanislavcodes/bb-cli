@@ -21,6 +21,7 @@ BITBUCKET_API_TOKEN=your-api-token
 
 - Resolution order:
   1. Credentials file (`BB_CREDENTIALS_FILE` override, else default path)
+  2. Process environment variables fallback (`BITBUCKET_EMAIL`, `BITBUCKET_API_TOKEN`)
 
 ## CLI changes
 
@@ -40,4 +41,4 @@ sudo chmod 600 /etc/bb-cli/credentials.env
 
 - Require both `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN` together.
 - Clear errors for missing or partial configuration.
-- Unit tests cover env-style file parsing, file resolution, and auth status behavior.
+- Unit tests cover env parsing, file parsing, resolution order, and auth status behavior.

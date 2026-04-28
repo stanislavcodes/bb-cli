@@ -7,7 +7,7 @@ export type BitbucketCredentials = {
   apiToken: string;
 };
 
-export type BitbucketCredentialsSource = 'file';
+export type BitbucketCredentialsSource = 'file' | 'env';
 
 export type ResolvedBitbucketCredentials = BitbucketCredentials & {
   source: BitbucketCredentialsSource;
@@ -77,6 +77,16 @@ export function getCredentialsFilePath(env: NodeJS.ProcessEnv): string {
   return env.BB_CREDENTIALS_FILE?.trim() || DEFAULT_CREDENTIALS_FILE;
 }
 
+export function getBitbucketCredentialsFromEnv(env: NodeJS.ProcessEnv): BitbucketCredentials | null {
+  return extractCredentials(
+    {
+      BITBUCKET_EMAIL: env.BITBUCKET_EMAIL,
+      BITBUCKET_API_TOKEN: env.BITBUCKET_API_TOKEN
+    },
+    'environment variables'
+  );
+}
+
 export function getBitbucketCredentialsFromFile(path: string): BitbucketCredentials | null {
   if (!existsSync(path)) {
     return null;
@@ -101,8 +111,13 @@ export function resolveBitbucketCredentials(env: NodeJS.ProcessEnv): ResolvedBit
     return { ...fileCredentials, source: 'file', filePath };
   }
 
+  const envCredentials = getBitbucketCredentialsFromEnv(env);
+  if (envCredentials) {
+    return { ...envCredentials, source: 'env' };
+  }
+
   throw new Error(
-    `No credentials found. Create ${filePath} with BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.`
+    `No credentials found. Create ${filePath} with BITBUCKET_EMAIL and BITBUCKET_API_TOKEN, or export both variables in your shell.`
   );
 }
 
