@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import {
   boolean,
   command,
@@ -29,6 +32,26 @@ export type PrEditSelector =
   | { kind: "id"; pullRequestId: number }
   | { kind: "url"; workspace: string; repoSlug: string; pullRequestId: number }
   | { kind: "branch"; branch: string };
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+function findPackageJsonDir(start: string): string {
+  let dir = start;
+  for (let i = 0; i < 5; i++) {
+    try {
+      readFileSync(join(dir, 'package.json'), 'utf8');
+      return dir;
+    } catch {
+      dir = dirname(dir);
+    }
+  }
+  throw new Error('Could not find package.json');
+}
+
+const pkgVersion = JSON.parse(
+  readFileSync(join(findPackageJsonDir(__dirname), 'package.json'), 'utf8')
+).version as string;
 
 function maskEmail(email: string): string {
   const [local, domain] = email.split("@");
@@ -614,7 +637,7 @@ export async function runCli(argv: string[]): Promise<void> {
     await run([prCommand, authCommand], {
       name: "bb",
       description: "Bitbucket local CLI",
-      version: "0.1.0",
+      version: pkgVersion,
       argSource: ["node", "bb", ...argv],
     });
   } catch (error) {
