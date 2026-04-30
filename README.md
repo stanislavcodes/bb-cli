@@ -14,13 +14,15 @@ Minimal local TypeScript CLI for Bitbucket pull requests using `@drizzle-team/br
 npm install
 ```
 
-## Authentication model (env-file only)
+## Authentication
 
-This CLI reads credentials from an env-style file (default path):
+This CLI resolves credentials in the following order:
 
-- `/etc/bb-cli/credentials.env`
+1. **Local env file** — `.env.local` or `.env` in the current directory
+2. **Global credentials file** (default): `~/.config/bb-cli/credentials.env`
+3. **Process environment variables** — `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN`
 
-Override path (optional):
+Override the global file path (optional):
 
 - `BB_CREDENTIALS_FILE=/custom/path/credentials.env`
 
@@ -39,19 +41,7 @@ Required token scopes:
 
 When creating the token in Atlassian, make sure the application is **Bitbucket**.
 
-## Recommended VPS credential setup
-
-```bash
-sudo mkdir -p /etc/bb-cli
-sudo tee /etc/bb-cli/credentials.env >/dev/null <<'EOF'
-BITBUCKET_EMAIL=you@example.com
-BITBUCKET_API_TOKEN=your-api-token
-EOF
-sudo chown root:root /etc/bb-cli/credentials.env
-sudo chmod 600 /etc/bb-cli/credentials.env
-```
-
-## Optional process env fallback
+## Credential fallback
 
 If credentials file is missing, `bb` falls back to shell env vars:
 
@@ -246,7 +236,8 @@ BB_GLOBAL_SKILL_DIR=/custom/path npm run skill:push
 
 Use `.worktrees` folder for git worktrees to avoid polluting main repo with multiple branches:
 
-```bashgit worktree add .worktrees/feature-branch feature-branch
+```bash
+git worktree add .worktrees/feature-branch feature-branch
 cd .worktrees/feature-branch
 # work on feature branch here...
 ```

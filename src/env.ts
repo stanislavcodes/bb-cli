@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
-export const DEFAULT_CREDENTIALS_FILE = '/etc/bb-cli/credentials.env';
+export const DEFAULT_CREDENTIALS_FILE = join(homedir(), '.config', 'bb-cli', 'credentials.env');
 
 export type BitbucketCredentials = {
   email: string;
@@ -138,7 +140,7 @@ export function resolveBitbucketCredentials(env: NodeJS.ProcessEnv, cwd?: string
   }
 
   throw new Error(
-    `No credentials found. Create a .env file in the project directory, configure ${filePath}, or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.`
+    `No credentials found. Create a .env file in the project directory, configure ${DEFAULT_CREDENTIALS_FILE}, or export BITBUCKET_EMAIL and BITBUCKET_API_TOKEN.`
   );
 }
 
