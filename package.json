@@ -1,7 +1,9 @@
 {
-  "name": "bb-cli",
+  "name": "@stanislavcodes/bb-cli",
   "version": "0.1.0",
-  "private": true,
+  "description": "Minimal Bitbucket CLI for managing pull requests from your terminal",
+  "author": "Stanislav Korchevskyi",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "bb": "dist/src/index.js"
@@ -16,7 +18,7 @@
     "skill:pull": "bash scripts/pull-bb-skill.sh"
   },
   "dependencies": {
-    "@drizzle-team/brocli": "latest"
+    "@drizzle-team/brocli": "^0.11.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
