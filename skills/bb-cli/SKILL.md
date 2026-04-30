@@ -1,9 +1,9 @@
 ---
-name: bb-brocli
+name: bb-cli
 description: Use this skill whenever the user asks to manage Bitbucket pull requests from a local repository using the custom `bb` CLI (list, view, status, checks, approve, merge, create, edit). Trigger even if the user does not explicitly say "bb" but asks to inspect/open/approve/check/merge/create/edit PRs in a Bitbucket repo, including changing a PR title or description.
 ---
 
-# BB Brocli Workflow
+# BB CLI Workflow
 
 Use the local `bb` CLI as the default interface for Bitbucket PR workflows.
 

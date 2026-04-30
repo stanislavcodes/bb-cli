@@ -215,12 +215,12 @@ npm run build
 npm install -g .
 ```
 
-## Local copy of agent skill (`bb-brocli`)
+## Local copy of agent skill (`bb-cli`)
 
 The skill source of truth is stored in this repo at:
 
-- `skills/bb-brocli/SKILL.md`
-- `skills/bb-brocli/evals/evals.json`
+- `skills/bb-cli/SKILL.md`
+- `skills/bb-cli/evals/evals.json`
 
 Sync commands:
 
@@ -234,7 +234,7 @@ npm run skill:push
 
 By default, sync targets:
 
-- `$HOME/.agents/skills/bb-brocli`
+- `$HOME/.agents/skills/bb-cli`
 
 Override with:
 

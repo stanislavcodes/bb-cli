@@ -2,8 +2,8 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LOCAL_SKILL_DIR="${PROJECT_ROOT}/skills/bb-brocli"
-GLOBAL_SKILL_DIR="${BB_GLOBAL_SKILL_DIR:-$HOME/.agents/skills/bb-brocli}"
+LOCAL_SKILL_DIR="${PROJECT_ROOT}/skills/bb-cli"
+GLOBAL_SKILL_DIR="${BB_GLOBAL_SKILL_DIR:-$HOME/.agents/skills/bb-cli}"
 
 if [[ ! -f "${GLOBAL_SKILL_DIR}/SKILL.md" ]]; then
   echo "Global skill not found: ${GLOBAL_SKILL_DIR}/SKILL.md" >&2
