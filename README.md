@@ -205,32 +205,17 @@ npm run build
 npm install -g .
 ```
 
-## Local copy of agent skill (`bb-cli`)
+## Agent skill
 
-The skill source of truth is stored in this repo at:
+This repo includes a `bb-cli` skill for compatible AI coding agents.
 
-- `skills/bb-cli/SKILL.md`
-- `skills/bb-cli/evals/evals.json`
-
-Sync commands:
+Install it with:
 
 ```bash
-# Pull current global skill into project
-npm run skill:pull
-
-# Push project skill to global skills location
-npm run skill:push
+npx skills@latest add stanislavcodes/bb-cli
 ```
 
-By default, sync targets:
-
-- `$HOME/.agents/skills/bb-cli`
-
-Override with:
-
-```bash
-BB_GLOBAL_SKILL_DIR=/custom/path npm run skill:push
-```
+The skill teaches agents to use the local `bb` command for Bitbucket PR workflows.
 
 ## Local development with Git Worktrees
 
