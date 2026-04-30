@@ -21,12 +21,9 @@ function basicAuth(email: string, apiToken: string): string {
   return Buffer.from(`${email}:${apiToken}`).toString('base64');
 }
 
-function debugTokenUsage(context: string, email: string, apiToken: string): void {
+function debugAuth(context: string): void {
   if (process.env.BB_DEBUG_AUTH !== '1') return;
-  const tokenPrefix = apiToken.slice(0, 5);
-  console.error(
-    `[bb:auth-debug] ${context} email=${email} tokenPrefix=${tokenPrefix} tokenLength=${apiToken.length}`
-  );
+  console.error(`[bb:auth-debug] ${context}`);
 }
 
 async function bitbucketGet<T>(params: {
@@ -34,7 +31,7 @@ async function bitbucketGet<T>(params: {
   email: string;
   apiToken: string;
 }): Promise<T> {
-  debugTokenUsage(`GET ${params.path}`, params.email, params.apiToken);
+  debugAuth(`GET ${params.path}`);
   const auth = basicAuth(params.email, params.apiToken);
 
   const res = await fetch(`https://api.bitbucket.org/2.0${params.path}`, {
@@ -58,7 +55,7 @@ async function bitbucketPost<T>(params: {
   apiToken: string;
   body?: unknown;
 }): Promise<T> {
-  debugTokenUsage(`POST ${params.path}`, params.email, params.apiToken);
+  debugAuth(`POST ${params.path}`);
   const auth = basicAuth(params.email, params.apiToken);
 
   const res = await fetch(`https://api.bitbucket.org/2.0${params.path}`, {
@@ -84,7 +81,7 @@ async function bitbucketPut<T>(params: {
   apiToken: string;
   body?: unknown;
 }): Promise<T> {
-  debugTokenUsage(`PUT ${params.path}`, params.email, params.apiToken);
+  debugAuth(`PUT ${params.path}`);
   const auth = basicAuth(params.email, params.apiToken);
 
   const res = await fetch(`https://api.bitbucket.org/2.0${params.path}`, {
@@ -281,7 +278,7 @@ export async function getPullRequestChecks(params: {
 }
 
 export async function getCurrentAuthenticatedUser(email: string, apiToken: string): Promise<string> {
-  debugTokenUsage('getCurrentAuthenticatedUser', email, apiToken);
+  debugAuth('getCurrentAuthenticatedUser');
   const auth = basicAuth(email, apiToken);
 
   const res = await fetch('https://api.bitbucket.org/2.0/user', {
@@ -304,7 +301,7 @@ export async function getCurrentAuthenticatedUserDetails(
   email: string,
   apiToken: string
 ): Promise<BitbucketUserResponse> {
-  debugTokenUsage('getCurrentAuthenticatedUserDetails', email, apiToken);
+  debugAuth('getCurrentAuthenticatedUserDetails');
   const auth = basicAuth(email, apiToken);
 
   const res = await fetch('https://api.bitbucket.org/2.0/user', {
